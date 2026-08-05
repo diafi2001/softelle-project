@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-body: "Jost", "Segoe UI", system-ui, sans-serif;
+
+  --color-ivory: #faf7f2;
+  --color-ivory-deep: #f4efe7;
+  --color-sand: #efe7db;
+  --color-blush: #d4a7a0;
+  --color-blush-dark: #b9807a;
+  --color-blush-soft: #ecd9d5;
+  --color-taupe: #a68a6f;
+  --color-gold: #c9a25f;
+  --color-ink: #2b2118;
+  --color-ink-soft: #4a3f34;
+  --color-muted: #8a7f73;
+
+  --shadow-soft: 0 18px 45px -18px rgb(43 33 24 / 0.18);
+  --shadow-card: 0 8px 30px -12px rgb(43 33 24 / 0.14);
+  --shadow-lift: 0 26px 60px -24px rgb(43 33 24 / 0.28);
+
+  --radius-xl2: 1.75rem;
+
+  --ease-luxe: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  [dir='rtl'] {
+    --font-display: "Cairo", "Playfair Display", Georgia, serif;
+    --font-body: "Cairo", "Jost", "Segoe UI", system-ui, sans-serif;
+    letter-spacing: 0 !important;
+  }
+
+  body {
+    @apply bg-ivory font-body text-ink antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-display;
+  }
+
+  ::selection {
+    @apply bg-blush/30 text-ink;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .container-luxe {
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: rgb(100 116 139 / 0.35);
+    border-radius: 9999px;
+  }
+}
+
+@utility admin-btn {
+  @apply inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blush-dark focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950 disabled:pointer-events-none disabled:opacity-50;
+}
+
+@layer components {
+  .admin-card {
+    @apply rounded-2xl border border-zinc-200/80 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900;
+  }
+
+  .admin-input {
+    @apply h-11 w-full rounded-xl border border-zinc-200 bg-white px-3.5 text-sm text-zinc-900 outline-none transition-colors duration-200 placeholder:text-zinc-400 focus:border-blush-dark focus:ring-2 focus:ring-blush/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-blush-dark dark:focus:ring-blush/20;
+  }
+
+  .admin-btn-primary {
+    @apply admin-btn bg-zinc-900 text-white shadow-sm hover:bg-zinc-800 active:scale-[0.99] dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200;
+  }
+
+  .admin-btn-outline {
+    @apply admin-btn border border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-transparent dark:text-zinc-200 dark:hover:bg-zinc-800;
+  }
+
+  .admin-btn-ghost {
+    @apply admin-btn text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800;
+  }
+
+  .admin-btn-danger {
+    @apply admin-btn bg-red-600 text-white shadow-sm hover:bg-red-500 active:scale-[0.99] dark:bg-red-600 dark:hover:bg-red-500;
+  }
+}
+
+@media print {
+  .print-hide {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  .print-area {
+    box-shadow: none !important;
+    border: none !important;
+  }
+}

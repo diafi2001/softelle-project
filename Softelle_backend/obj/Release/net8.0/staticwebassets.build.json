@@ -1,0 +1,11 @@
+{
+  "Version": 1,
+  "Hash": "GNxuV7QxwvmfQHrVwreA5i+2zMnxrrJG8oZ+39kLkxs=",
+  "Source": "Softelle.Api",
+  "BasePath": "_content/Softelle.Api",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [],
+  "Assets": []
+}

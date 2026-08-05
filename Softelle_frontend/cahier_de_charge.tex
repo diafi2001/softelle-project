@@ -1,0 +1,821 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{setspace}
+
+\definecolor{ink}{HTML}{2B2118}
+\definecolor{blush}{HTML}{B9807A}
+\definecolor{slate}{HTML}{64748B}
+\definecolor{codebg}{HTML}{F6F4F1}
+\definecolor{codeline}{HTML}{4A3F34}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blush,
+  urlcolor=blush,
+  pdftitle={Softelle — Cahier de charges (frontend vers backend)},
+  pdfauthor={Softelle}
+}
+
+\lstset{
+  language=JavaScript,
+  basicstyle=\ttfamily\small\color{codeline},
+  backgroundcolor=\color{codebg},
+  frame=single,
+  framerule=0.3pt,
+  rulecolor=\color{slate!40},
+  breaklines=true,
+  showstringspaces=false,
+  keywordstyle=\bfseries\color{blush},
+  commentstyle=\color{slate},
+  stringstyle=\color{slate},
+  numbers=none,
+}
+
+\titleformat{\section}{\Large\bfseries\color{ink}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries\color{ink}}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{ink}}{\thesubsubsection}{0.8em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{slate}Softelle — Cahier de charges}
+\fancyhead[R]{\small\color{slate}v1.0}
+\fancyfoot[C]{\thepage}
+
+\newcommand{\champ}[3]{\textbf{#1} & \texttt{#2} & #3 \\ \addlinespace}
+\newcommand{\fieldlabel}[1]{\textnormal{\small\textbf{#1}}}
+
+\setlength{\parskip}{0.5em}
+
+\begin{document}
+
+% ============================================================ PAGE DE GARDE
+\begin{titlepage}
+  \centering
+  \vspace*{2.5cm}
+  {\color{blush}\Huge\bfseries SOFTELLE\par}
+  \vspace{0.6cm}
+  {\LARGE\bfseries Cahier de charges\par}
+  \vspace{0.3cm}
+  {\large Architecture du frontend \& modèle de données\par}
+  \vspace{0.3cm}
+  {\large pour la construction du backend\par}
+  \vspace{2.5cm}
+  {\large \textbf{Version} : 1.0\par}
+  {\large \textbf{Date} : 1 août 2026\par}
+  {\large \textbf{Technologie} : React 19 / Vite 8 / Zustand / Tailwind v4\par}
+  \vspace{1.5cm}
+  {\small Ce document décrit le fonctionnement de la boutique Softelle
+  (frontend) afin de servir de référence pour concevoir et implémenter
+  l'API backend. Toutes les structures de données, les règles métier et les
+  contrats d'échange y figurent.\par}
+  \vfill
+  {\footnotesize Document éditable — sources de compilation : Overleaf / MiKTeX (pdflatex).\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================ 1. PRÉSENTATION
+\section{Présentation du projet}
+
+Softelle est une boutique en ligne de pyjamas, robes de chambre et vêtements
+de détente haut de gamme. Le produit est une \emph{single-page application}
+(SPA) qui regroupe \textbf{deux zones} :
+
+\begin{enumerate}[leftmargin=2em, itemsep=2pt]
+  \item le \textbf{storefront} (\texttt{/}) : catalogue, fiche produit, panier,
+        wishlist, paiement, suivi de commande, espace client ;
+  \item le \textbf{back-office} (\texttt{/admin}) : tableau de bord, commandes,
+        produits, catégories, clients, avis, coupons, notifications, analytics,
+        réglages, comptes administrateurs.
+\end{enumerate}
+
+L'application est \textbf{100\,\% frontend} aujourd'hui : toutes les données
+sont simulées en mémoire (Zustand) et persistées dans le
+\texttt{localStorage} du navigateur. L'objectif de ce document est de
+permettre le remplacement progressif de cette couche locale par un vrai
+backend (API REST + base de données) sans casser l'UI.
+
+\section{Stack technique}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Couche} & \textbf{Technologie} & \textbf{Rôle} \\
+\midrule
+Framework & React 19.2 & Rendu, hooks, composition \\
+Bundler & Vite 8.1 & Build, dev server, code-splitting \\
+Langage & JavaScript (JSX) & Aucun TypeScript \\
+Stylage & Tailwind CSS 4.3 & Classes utilitaires, \texttt{@theme}, dark mode \\
+État & Zustand 5 & Stores + persistance \texttt{localStorage} \\
+Routing & react-router-dom 7 & \texttt{BrowserRouter}, routes imbriquées \\
+Formulaires & react-hook-form 7 + zod 4 & Validation \\
+Animation & framer-motion 12 & Transitions, drawer, reveals \\
+Icônes & lucide-react & Pack d'icônes \\
+Graphiques & recharts 3 & Charts analytics \\
+Crypto & Web Crypto (\texttt{crypto.subtle}) & Hash PBKDF2 côté admin \\
+Lint & oxlint (\texttt{npm run lint}) & Qualité de code \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Scripts npm : \texttt{dev} (vite), \texttt{build} (vite build),
+\texttt{lint} (oxlint), \texttt{preview} (vite preview).
+
+\section{Architecture générale}
+
+\begin{itemize}[leftmargin=2em, itemsep=2pt]
+  \item \textbf{SPA unique} : un seul \texttt{BrowserRouter} dans
+        \texttt{src/App.jsx}. Les pages sont chargées en \emph{lazy loading}
+        (React \texttt{lazy} + \texttt{Suspense}) avec des fallbacks dédiés
+        (storefront / admin).
+  \item \textbf{Isolement de l'admin} : tout le code admin vit sous
+        \texttt{src/admin/} (stores, composants, pages, i18n, constantes,
+        utils, data). Le storefront ne lit que la \textbf{devise} choisie
+        dans les réglages admin (clé \texttt{softelle-admin-settings}).
+  \item \textbf{État} : Zustand avec \texttt{persist}. Chaque domaine a son
+        store ; les données sont « seedées » une seule fois de façon
+        déterministe (\texttt{buildSeed()}, graine \texttt{20260801}).
+  \item \textbf{Internationalisation} : 3 langues (en, fr, ar) via
+        \texttt{hooks/useTranslation} (storefront) et
+        \texttt{admin/i18n/useAdminTranslation} (admin). Langue partagée par
+        la clé \texttt{softelle-language}. L'arabe active le mode RTL
+        (\texttt{[dir='rtl']}).
+  \item \textbf{Thème} : mode sombre géré par le store UI admin
+        (classe \texttt{.dark} sur \texttt{<html>}, variante
+        \texttt{@custom-variant dark}).
+  \item \textbf{Devise} : lue depuis les réglages admin
+        (\texttt{settings.store.currency} : USD / DZD / EUR) et appliquée
+        partout via \texttt{src/utils/money.js} (storefront) et
+        \texttt{currency()} (admin).
+\end{itemize}
+
+\section{Structure du projet}
+
+\begin{lstlisting}
+src/
+  App.jsx                    # Routes (storefront + admin)
+  index.css                  # Tailwind, thème, classes admin (.admin-*)
+  constants/
+    checkout.js              # PROMOS, frais livraison codés en dur
+    wilayas.js               # 58 wilayas algeriennes (code + nom)
+    colors.js                # colorName() : hex -> nom
+    products.js              # catalogue de base (seed)
+  data/                      # (catalogue via constants)
+  hooks/
+    useTranslation.js        # t(), langue, dir
+    useRecentlyViewed.js
+  i18n/translations.js       # dictionnaires en/fr/ar (storefront)
+  layouts/StoreLayout.jsx    # header + footer + CartDrawer
+  pages/                     # pages storefront
+  components/                # composants storefront (ui/, cart/, product/, shop/)
+  store/                     # stores storefront (zustand persist)
+    authStore.js             # softelle-auth
+    cartStore.js             # softelle-cart
+    wishlistStore.js         # softelle-wishlist
+    languageStore.js         # softelle-language
+    uiStore.js               # drawer, toasts
+    toastStore.js
+  utils/money.js             # formatMoney(), getActiveCurrency()
+
+src/admin/
+  components/                # AdminGuard, RequirePermission, AdminLayout,
+                             #   Sidebar, Topbar, ui/ (kit composants)
+  pages/                     # pages admin
+  stores/                    # stores admin (softelle-admin-*)
+  i18n/translations.js       # dictionnaires admin (en/fr/ar)
+  i18n/useAdminTranslation.js
+  constants/statuses.js      # statuts commande/avis/produit/client + types notif
+  data/
+    seed.js                  # buildSeed() deterministe
+    storeData.js             # seedData = buildSeed() (singleton)
+  utils/
+    crypto.js                # PBKDF2 (Web Crypto)
+    format.js                # currency(), dates, timeAgo, initials
+    export.js                # CSV / Excel
+    analytics.js             # computeAnalytics()
+\end{lstlisting}
+
+\section{Modèle de données}
+
+Le modèle est réparti entre deux sources :
+\begin{itemize}[leftmargin=2em]
+  \item les \textbf{stocks storefront} (panier, comptes clients, wishlist) ;
+  \item les \textbf{stocks admin} (produits, commandes, clients de référence,
+        avis, coupons, notifications, réglages, administrateurs).
+\end{itemize}
+
+\subsection{Persistance localStorage}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Clé} & \textbf{Contenu} & \textbf{Format} \\
+\midrule
+\texttt{softelle-cart} & Panier (items, promo) & JSON \\
+\texttt{softelle-auth} & Comptes clients + session & JSON \\
+\texttt{softelle-wishlist} & IDs produits souhaités & JSON \\
+\texttt{softelle-language} & Langue active & JSON \\
+\texttt{softelle-admin-products} & Produits & JSON \\
+\texttt{softelle-admin-categories} & Catégories & JSON \\
+\texttt{softelle-admin-customers} & Clients (admin) & JSON \\
+\texttt{softelle-admin-orders} & Commandes & JSON \\
+\texttt{softelle-admin-reviews} & Avis & JSON \\
+\texttt{softelle-admin-coupons} & Coupons & JSON \\
+\texttt{softelle-admin-notifications} & Notifications & JSON \\
+\texttt{softelle-admin-settings} & Réglages boutique (v2) & JSON \\
+\texttt{softelle-admin-auth} & Admins + session + audit & JSON \\
+\texttt{softelle-admin-ui} & Thème admin & JSON \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent Le format Zustand persisté est
+\texttt{\{"state": \{...\}, "version": N\}}. La devise est lue via
+\texttt{state.settings.store.currency}.
+
+\subsection{Entité \texttt{Product}}
+
+Source : \texttt{softelle-admin-products} (seed depuis
+\texttt{constants/products.js}).
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Champ} & \textbf{Type} & \textbf{Description} \\
+\midrule
+\champ{id}{string}{Identifiant produit (seed : \texttt{p-1}… ; création : \texttt{p-\$(Date.now)} en base 36)}
+\champ{name}{string}{Nom commercial}
+\champ{slug}{string}{Slug URL (généré depuis le nom)}
+\champ{category}{string}{Catégorie (Sleepwear, Pajamas, Robes, Loungewear, Accessories)}
+\champ{brand}{string}{Marque (Softelle)}
+\champ{sku}{string}{Référence (\texttt{SL-1001}…)}
+\champ{price}{number}{Prix de vente}
+\champ{discountPrice}{number|null}{Ancien prix (barre) si promotion}
+\champ{description}{string}{Description longue}
+\champ{image}{string}{URL image principale}
+\champ{gallery}{string[]}{URLs galerie}
+\champ{video}{string|null}{URL vidéo éventuelle}
+\champ{colors}{[{name,hex}]}{Couleurs disponibles}
+\champ{sizes}{string[]}{Tailles (S/M/L/XL ou One Size)}
+\champ{stock}{number}{Stock disponible}
+\champ{reserved}{number}{Stock réservé}
+\champ{status}{string}{active | draft | archived}
+\champ{featured}{boolean}{Mis en avant}
+\champ{bestSeller}{boolean}{Best seller}
+\champ{newArrival}{boolean}{Nouveauté}
+\champ{flashSale}{boolean}{En promo flash}
+\champ{createdAt}{ISO string}{Date de création}
+\champ{updatedAt}{ISO string}{Dernière mise à jour}
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Entité \texttt{Category}}
+
+Source : \texttt{softelle-admin-categories}.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Champ} & \textbf{Type} & \textbf{Description} \\
+\midrule
+\champ{id}{string}{\texttt{cat-…}}
+\champ{name}{string}{Nom de la catégorie}
+\champ{slug}{string}{Slug}
+\champ{description}{string}{Description courte}
+\champ{image}{string}{Image}
+\champ{active}{boolean}{Visible ou non}
+\champ{createdAt}{ISO string}{Date de création}
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Entité \texttt{Customer} (admin)}
+
+Source : \texttt{softelle-admin-customers}. Représente la référence client du
+back-office (distincte du compte storefront).
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Champ} & \textbf{Type} & \textbf{Description} \\
+\midrule
+\champ{id}{string}{\texttt{c-N}}
+\champ{name}{string}{Nom complet}
+\champ{email}{string}{Email}
+\champ{phone}{string}{Téléphone (format algérien)}
+\champ{address}{string}{Adresse}
+\champ{commune}{string}{Commune}
+\champ{wilaya}{string}{Wilaya}
+\champ{status}{string}{active | inactive}
+\champ{wishlist}{string[]}{IDs produits (wishlist)}
+\champ{orders}{string[]}{IDs commandes}
+\champ{createdAt}{ISO string}{Date d'inscription}
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Entité \texttt{Order}}
+
+Source : \texttt{softelle-admin-orders}. C'est l'entité centrale de la
+boutique.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Champ} & \textbf{Type} & \textbf{Description} \\
+\midrule
+\champ{id}{string}{Numéro de commande (\texttt{SL-4Q7Z}…)}
+\champ{customerId}{string}{Référence client}
+\champ{customerName}{string}{Nom du client (dénormalisé)}
+\champ{phone}{string}{Téléphone}
+\champ{wilaya}{string}{Wilaya de livraison}
+\champ{commune}{string}{Commune de livraison}
+\champ{address}{string}{Adresse}
+\champ{items}{array}{Lignes de commande (voir ci-dessous)}
+\champ{quantity}{number}{Quantité totale}
+\champ{subtotal}{number}{Sous-total}
+\champ{discount}{number}{Remise}
+\champ{deliveryFee}{number}{Frais de livraison}
+\champ{total}{number}{Total}
+\champ{paymentMethod}{string}{cod | card}
+\champ{status}{string}{Statut (voir flux)}
+\champ{date}{ISO string}{Date de commande}
+\champ{createdAt}{ISO string}{Création}
+\champ{updatedAt}{ISO string}{Mise à jour}
+\champ{notes}{string}{Notes internes}
+\champ{timeline}{array}{Historique de statuts}
+\champ{tracking}{array}{Suivi visible client (à partir de \texttt{shipped})}
+\champ{source}{string}{store | instagram | pos}
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent Ligne de commande (\texttt{items[\,]} :
+\texttt{\{productId, name, image, size, color, quantity, price\}}).
+Entrée de \texttt{timeline}/\texttt{tracking} :
+\texttt{\{status, at, by\}}.
+
+\subsection{Entité \texttt{Review}}
+
+Source : \texttt{softelle-admin-reviews}.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Champ} & \textbf{Type} & \textbf{Description} \\
+\midrule
+\champ{id}{string}{\texttt{r-N}}
+\champ{productId}{string}{Produit concerné}
+\champ{productName}{string}{Nom du produit (dénormalisé)}
+\champ{customerName}{string}{Auteur}
+\champ{rating}{number}{1–5}
+\champ{title}{string}{Titre}
+\champ{text}{string}{Texte}
+\champ{status}{string}{pending | approved | rejected}
+\champ{verified}{boolean}{Achat vérifié}
+\champ{date}{ISO string}{Date}
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Entité \texttt{Coupon}}
+
+Source : \texttt{softelle-admin-coupons}.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Champ} & \textbf{Type} & \textbf{Description} \\
+\midrule
+\champ{id}{string}{\texttt{cp-…}}
+\champ{code}{string}{Code (ex. LUXE20)}
+\champ{type}{string}{percent | fixed}
+\champ{value}{number}{Valeur (\% ou montant)}
+\champ{minSpend}{number}{Panier minimum}
+\champ{maxDiscount}{number|null}{Plafond de remise}
+\champ{usageLimit}{number}{Limite d'utilisation (null = illimité)}
+\champ{used}{number}{Utilisations actuelles}
+\champ{expiresAt}{ISO string|null}{Expiration}
+\champ{createdAt}{ISO string}{Création}
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent Le \textbf{statut calculé} d'un coupon est dérivé :
+\texttt{active}, \texttt{inactive}, \texttt{expired} (date passée),
+\texttt{exhausted} (limite atteinte).
+
+\subsection{Entité \texttt{Notification}}
+
+Source : \texttt{softelle-admin-notifications}. Types
+(\texttt{NOTIFICATION\_TYPES}) : \texttt{new\_order},
+\texttt{order\_cancelled}, \texttt{low\_stock}, \texttt{new\_customer},
+\texttt{new\_review}, \texttt{system}.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Champ} & \textbf{Type} & \textbf{Description} \\
+\midrule
+\champ{id}{string}{\texttt{n-…}}
+\champ{type}{string}{Type (ci-dessus)}
+\champ{title}{string}{Titre}
+\champ{message}{string}{Message}
+\champ{read}{boolean}{Lu ou non}
+\champ{createdAt}{ISO string}{Date}
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Entité \texttt{Settings} (réglages boutique)}
+
+Source : \texttt{softelle-admin-settings} (version 2).
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Section} & \textbf{Champs} & \textbf{Description} \\
+\midrule
+\texttt{store} & name, tagline, email, phone, currency, logo & Identité + devise (USD/DZD/EUR) \\
+\texttt{shipping} & freeThreshold, dispatchHours, homeDays, communeDays, nationalCoverage, wilayas & Réglages globaux + tableau par wilaya \\
+\texttt{payments} & cod.enabled, card.enabled & Méthodes de paiement \\
+\texttt{taxes} & enabled, rate, includedInPrice & Taxes \\
+\texttt{notifications} & newOrder, lowStock, newCustomer, newReview, orderCancelled, systemAlerts & Préférences de notification \\
+\texttt{emailTemplates} & orderConfirmed, orderShipped, orderDelivered, … & Sujet + corps (\{name\}, \{order\}, \{amount\}) \\
+\texttt{smsTemplates} & … & Corps SMS \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent \textbf{Livraison par wilaya} (\texttt{shipping.wilayas}) : tableau
+de 58 entrées \texttt{\{code, name, homeEnabled, communeEnabled, homeFee,
+communeFee\}}. Règle : une wilaya est « active » si au moins un des deux
+canaux est activé ; les wilayas éloignées (Tamanrasset, Tindouf, Illizi,
+Béchar, Adrar, Timimoun, In Salah, Djanet) ont un tarif domicile majoré.
+
+\subsection{Entités \texttt{Admin} et session}
+
+Source : \texttt{softelle-admin-auth}.
+
+\textbf{Administrateur} : \texttt{\{id, name, email, phone, role, salt,
+passwordHash, createdAt, lastLogin\}}.
+Rôles : \texttt{super\_admin}, \texttt{manager}, \texttt{support}.
+
+\textbf{Session} : \texttt{\{token, adminId, issuedAt, expiresAt\}} — durée
+de vie 8 heures.
+
+\textbf{Audit} : \texttt{\{id, adminId, adminName, action, detail,
+timestamp\}} — plafonné à 200 entrées. Actions : \texttt{auth.login},
+\texttt{auth.logout}, \texttt{auth.password\_changed},
+\texttt{auth.admin\_created}, \texttt{auth.admin\_removed},
+\texttt{system.boot}.
+
+\subsection{Panier et compte client (storefront)}
+
+\textbf{Panier} (\texttt{softelle-cart}) : \texttt{\{items, promo\}}.
+Item : \texttt{\{key, id, name, category, price, oldPrice, image, size,
+color, quantity\}} — clé unique \texttt{id-size-color}, quantité max 10.
+Promo : taux appliqué (\texttt{PROMOS} : \texttt{SOFTELLE10}=10\,\%,
+\texttt{LUXE20}=20\,\%).
+
+\textbf{Compte client} (\texttt{softelle-auth}) :
+\texttt{\{users, currentUserId\}}. User : \texttt{\{id, firstName, lastName,
+email, password (hash simple), phone, orders[], createdAt\}}. À noter : le
+hash storefront (\texttt{djb2} maison) est \textbf{faible} — à remplacer par
+PBKDF2/bcrypt côté backend.
+
+\section{Règles métier}
+
+\subsection{Flux des statuts de commande}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Statut} & \textbf{Signification} \\
+\midrule
+\texttt{pending} & En attente de confirmation \\
+\texttt{confirmed} & Confirmée \\
+\texttt{preparing} & En préparation \\
+\texttt{packed} & Emballée \\
+\texttt{shipped} & Expédiée (début du suivi client) \\
+\texttt{out\_for\_delivery} & En cours de livraison \\
+\texttt{delivered} & Livrée \\
+\texttt{completed} & Terminée \\
+\texttt{cancelled} / \texttt{returned} / \texttt{refunded} & États terminaux \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Le statut avance dans l'ordre (\texttt{ORDER\_FLOW}) ; les trois états
+terminaux (\texttt{cancelled}, \texttt{returned}, \texttt{refunded}) ne sont
+pas dans le flux. Le suivi client (\texttt{tracking}) ne commence qu'à
+partir de \texttt{shipped}.
+
+\subsection{Calcul du panier / checkout}
+
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Sous-total} : somme des \texttt{price × quantity}.
+  \item \textbf{Livraison} (actuellement codée en dur dans
+        \texttt{constants/checkout.js}) : gratuite au-delà de 75 \$,
+        sinon 6 \$ à domicile, 3 \$ en commune. \emph{Note : la
+        configuration par wilaya existe dans les réglages admin ; le
+        branchement du checkout sur ces valeurs est un chantier prévu.}
+  \item \textbf{Remise} : promo du panier, puis coupon (valeurs seed).
+  \item \textbf{Total} : sous-total $-$ remise $+$ livraison.
+\end{itemize}
+
+\subsection{Coupons}
+
+Un coupon s'applique si le panier $\geq$ \texttt{minSpend}, non expiré, non
+épuisé. Remise : pourcentage ou montant fixe, plafonnée par
+\texttt{maxDiscount}. Le statut affiché est calculé à la volée.
+
+\subsection{Avis}
+
+Un avis est créé en \texttt{pending}, puis \texttt{approved} ou
+\texttt{rejected} par un modérateur. \texttt{verified} indique un achat
+confirmé.
+
+\subsection{Métriques analytics}
+
+\texttt{computeAnalytics(\{orders, products, customers\})} produit :
+KPI (revenu, commandes, nouveaux clients, visiteur simulés, conversion,
+panier moyen), série mensuelle, meilleures ventes, revenus par wilaya,
+performances par statut, part de paiement (cod/card), taux de réachat,
+inventaire (stock faible $\leq 8$).
+
+\section{Sécurité}
+
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Mots de passe admin} : PBKDF2 via Web Crypto
+        (\texttt{crypto.subtle}), sel aléatoire par compte.
+  \item \textbf{Session} : jeton aléatoire (\texttt{crypto.getRandomValues}),
+        TTL 8 h, contrôle à chaque navigation (\texttt{AdminGuard}),
+        déconnexion automatique si expiré.
+  \item \textbf{Verrouillage} : 5 échecs en 15 minutes $\Rightarrow$ blocage
+        15 minutes (compteur par email).
+  \item \textbf{Permissions} : matrice par rôle
+        (\texttt{ROLES[role].permissions}).
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l c c c c c c c c c c c c}
+\toprule
+\textbf{Rôle} & dash & ord. & prod. & cat. & cust. & avis & coup. & notif. & analy. & régl. & comptes & inv. \\
+\midrule
+super\_admin & • & • & • & • & • & • & • & • & • & • & • & • \\
+manager & • & • & • & • & • & • & • & • & • & — & — & • \\
+support & • & • & — & — & • & • & — & • & — & — & — & — \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+  \item \textbf{Audit} : journal horodaté de 200 entrées max.
+  \item \textbf{Comptes démo} : \texttt{admin@softelle.com / Admin@1234},
+        \texttt{manager@softelle.com / Manager@1234},
+        \texttt{support@softelle.com / Support@1234}.
+\end{itemize}
+
+\section{Inventaire des pages et routes}
+
+\subsection{Storefront (sous \texttt{StoreLayout})}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Route} & \textbf{Composant} & \textbf{Description} \\
+\midrule
+\texttt{/} & HomePage & Accueil, vitrines, catégories \\
+\texttt{/shop} & ShopPage & Catalogue avec filtres (lazy) \\
+\texttt{/product/:id} & ProductPage & Fiche produit (lazy) \\
+\texttt{/cart} & CartPage & Panier (lazy) \\
+\texttt{/wishlist} & WishlistPage & Favoris (lazy) \\
+\texttt{/checkout} & CheckoutPage & Adresse, livraison, paiement (lazy) \\
+\texttt{/order-confirmation} & OrderConfirmationPage & Confirmation (lazy) \\
+\texttt{/account} & AccountPage & Connexion / compte \\
+\texttt{/shipping} & ShippingPage & Détails livraison \\
+\texttt{/size-guide} & SizeGuidePage & Guide des tailles \\
+\texttt{/track-order} & TrackOrderPage & Suivi de commande \\
+\texttt{/faq, /contact, /about, /privacy, /terms, /returns} & PlaceholderPage & Pages statiques \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Back-office (sous \texttt{/admin})}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l l X}
+\toprule
+\textbf{Route} & \textbf{Composant} & \textbf{Permission} & \textbf{Description} \\
+\midrule
+\texttt{/admin/login} & AdminLoginPage & — & Connexion admin \\
+\texttt{/admin} & DashboardPage & dashboard & Tableau de bord \\
+\texttt{/admin/orders} & OrdersPage & orders & Liste commandes \\
+\texttt{/admin/orders/:id} & OrderDetailPage & orders & Détail commande \\
+\texttt{/admin/products} & ProductsPage & products & CRUD produits \\
+\texttt{/admin/categories} & CategoriesPage & categories & CRUD catégories \\
+\texttt{/admin/customers} & CustomersPage & customers & Liste clients \\
+\texttt{/admin/customers/:id} & CustomerDetailPage & customers & Détail client \\
+\texttt{/admin/reviews} & ReviewsPage & reviews & Modération avis \\
+\texttt{/admin/coupons} & CouponsPage & coupons & CRUD coupons \\
+\texttt{/admin/notifications} & NotificationsPage & notifications & Notifications \\
+\texttt{/admin/analytics} & AnalyticsPage & analytics & Graphiques \\
+\texttt{/admin/settings} & SettingsPage & settings & Réglages (7 onglets) \\
+\texttt{/admin/profile} & ProfilePage & — & Profil + mot de passe + audit \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent Toutes les routes admin sont protégées par \texttt{AdminGuard}
+(seed obligatoire, session valide) et par \texttt{RequirePermission}
+(matricé par rôle).
+
+\section{Inventaire des composants}
+
+\subsection{Storefront}
+\texttt{components/ui/} : \texttt{ProductCard}, \texttt{Badge},
+\texttt{Field}, \texttt{SelectMenu}, \texttt{LanguageSwitcher},
+\texttt{SectionHeading}, \texttt{Reveal}. \\
+\texttt{components/cart/} : \texttt{CartDrawer}. \\
+\texttt{components/product/} : \texttt{ImageGallery}, \texttt{QuantitySelector},
+\texttt{SizeGuideModal}, \texttt{ProductTabs}, \texttt{Reviews},
+\texttt{StickyBuyPanel}, \texttt{ProductShelf}. \\
+\texttt{components/shop/} : \texttt{FilterSidebar}.
+
+\subsection{Back-office (kit \texttt{admin/components/ui})}
+\texttt{Button} (variants primary/outline/ghost/danger), \texttt{Badge},
+\texttt{StatusBadge} (statuts + i18n), \texttt{StatCard} (delta + clic),
+\texttt{DataTable} (tri, pagination, squelette, état vide),
+\texttt{Modal}, \texttt{ConfirmDialog}, \texttt{Drawer},
+\texttt{EmptyState}, \texttt{Skeleton}, \texttt{PageHeader},
+\texttt{ChartCard}, \texttt{Tabs}, \texttt{ToastHost}.
+
+\section{Contrat API REST proposé}
+
+Les endpoints ci-dessous remplacent les actions Zustand ; ils constituent le
+\emph{cahier des charges} du futur backend. Convention : réponses JSON,
+dates ISO 8601, montants numériques, pagination
+\texttt{?page=1\&limit=20} (métadonnées \texttt{total}, \texttt{page},
+\texttt{limit}).
+
+\subsection{Authentification admin}
+\begin{longtable}{l l p{7.5cm}}
+\toprule
+\textbf{Méthode} & \textbf{Endpoint} & \textbf{Description / payload} \\
+\midrule
+POST & \texttt{/api/auth/login} & \texttt{\{email, password\}} $\rightarrow$ \texttt{\{token, admin, expiresAt\}} ; 401 si invalide, 423 si verrouillé (\texttt{retryAt}) \\
+POST & \texttt{/api/auth/logout} & Invalide la session \\
+PUT & \texttt{/api/auth/password} & \texttt{\{currentPassword, newPassword\}} \\
+GET & \texttt{/api/auth/me} & Admin connecté + permissions \\
+GET & \texttt{/api/auth/audit} & Journal d'audit \\
+\bottomrule
+\end{longtable}
+
+\subsection{Produits et catégories}
+\begin{longtable}{l l p{7.5cm}}
+\toprule
+\textbf{Méthode} & \textbf{Endpoint} & \textbf{Description} \\
+\midrule
+GET & \texttt{/api/products} & Liste (filtres : category, status, search, sort) \\
+POST & \texttt{/api/products} & Création (objet Product complet) \\
+GET & \texttt{/api/products/:id} & Détail \\
+PUT & \texttt{/api/products/:id} & Mise à jour (y compris stock, \texttt{stock}/pseudo \texttt{reserved}) \\
+DELETE & \texttt{/api/products/:id} & Suppression \\
+POST & \texttt{/api/products/:id/duplicate} & Duplication \\
+GET & \texttt{/api/categories} & Liste \\
+POST / PUT / DELETE & \texttt{/api/categories[/:id]} & CRUD catégories \\
+\bottomrule
+\end{longtable}
+
+\subsection{Commandes}
+\begin{longtable}{l l p{7.5cm}}
+\toprule
+\textbf{Méthode} & \textbf{Endpoint} & \textbf{Description} \\
+\midrule
+GET & \texttt{/api/orders} & Liste (filtres : status, payment, wilaya, search) \\
+GET & \texttt{/api/orders/:id} & Détail + timeline + tracking \\
+PUT & \texttt{/api/orders/:id/status} & \texttt{\{status\}} (avance ou terminal) \\
+POST & \texttt{/api/orders/:id/notes} & \texttt{\{note\}} \\
+POST & \texttt{/api/orders/:id/cancel} & Annulation \\
+GET & \texttt{/api/orders/export.csv} & Export \\
+GET & \texttt{/api/track/:id} & Suivi public (id + wilaya/phone) \\
+POST & \texttt{/api/orders} & (storefront) Création depuis le checkout \\
+\bottomrule
+\end{longtable}
+
+\subsection{Clients}
+\begin{longtable}{l l p{7.5cm}}
+\toprule
+\textbf{Méthode} & \textbf{Endpoint} & \textbf{Description} \\
+\midrule
+GET & \texttt{/api/customers} & Liste (search, status) \\
+GET & \texttt{/api/customers/:id} & Détail + stats + commandes + wishlist \\
+PUT & \texttt{/api/customers/:id} & Mise à jour / activation-désactivation \\
+DELETE & \texttt{/api/customers/:id} & Suppression \\
+\bottomrule
+\end{longtable}
+
+\subsection{Avis}
+\begin{longtable}{l l p{7.5cm}}
+\toprule
+\textbf{Méthode} & \textbf{Endpoint} & \textbf{Description} \\
+\midrule
+GET & \texttt{/api/reviews} & Liste (filtre status) \\
+PUT & \texttt{/api/reviews/:id/status} & \texttt{\{status : approved|rejected\}} \\
+DELETE & \texttt{/api/reviews/:id} & Suppression \\
+\bottomrule
+\end{longtable}
+
+\subsection{Coupons}
+\begin{longtable}{l l p{7.5cm}}
+\toprule
+\textbf{Méthode} & \textbf{Endpoint} & \textbf{Description} \\
+\midrule
+GET & \texttt{/api/coupons} & Liste (+ statut calculé) \\
+POST / PUT / DELETE & \texttt{/api/coupons[/:id]} & CRUD \\
+POST & \texttt{/api/coupons/validate} & \texttt{\{code, subtotal\}} $\rightarrow$ remise ou erreur \\
+\bottomrule
+\end{longtable}
+
+\subsection{Notifications, réglages, analytics}
+\begin{longtable}{l l p{7.5cm}}
+\toprule
+\textbf{Méthode} & \textbf{Endpoint} & \textbf{Description} \\
+\midrule
+GET & \texttt{/api/notifications} & Liste + non-lues \\
+POST & \texttt{/api/notifications/:id/read} & Marquer lue \\
+POST & \texttt{/api/notifications/read-all} & Tout marquer lu \\
+DELETE & \texttt{/api/notifications/:id} & Supprimer \\
+GET/PUT & \texttt{/api/settings} & Réglages boutique (store, shipping/wilayas, payments, taxes, templates, notifications) \\
+GET & \texttt{/api/admin/accounts} & Comptes admin (super\_admin) \\
+POST & \texttt{/api/admin/accounts} & Création d'un admin \\
+DELETE & \texttt{/api/admin/accounts/:id} & Suppression \\
+GET & \texttt{/api/analytics} & Agrégats (\texttt{?range=last7|last30|last90|last12}) \\
+\bottomrule
+\end{longtable}
+
+\subsection{Compte client (storefront)}
+\begin{longtable}{l l p{7.5cm}}
+\toprule
+\textbf{Méthode} & \textbf{Endpoint} & \textbf{Description} \\
+\midrule
+POST & \texttt{/api/account/register} & Inscription (hash côté serveur) \\
+POST & \texttt{/api/account/login} & Connexion \\
+GET & \texttt{/api/account/orders} & Commandes du client \\
+\bottomrule
+\end{longtable}
+
+\section{Points codés en dur à migrer vers le backend}
+
+\begin{enumerate}[leftmargin=2em, itemsep=2pt]
+  \item \textbf{Frais de livraison} : \texttt{constants/checkout.js}
+        (\texttt{FREE\_SHIPPING\_THRESHOLD}, \texttt{HOME\_DELIVERY\_FEE},
+        \texttt{COMMUNE\_DELIVERY\_FEE}) restent utilisés par le checkout ;
+        la config par wilaya (admin) devra être branchée côté backend.
+  \item \textbf{Promos} : \texttt{PROMOS} (\texttt{SOFTELLE10}, \texttt{LUXE20})
+        codées en dur dans le panier.
+  \item \textbf{Catalogue seed} : \texttt{constants/products.js} — sera servi
+        par l'API.
+  \item \textbf{Hash storefront} : \texttt{authStore} utilise un hash maison
+        (djb2) — à remplacer par un vrai mécanisme côté serveur.
+  \item \textbf{Charges graphiques} : recharts pèse le chunk principal
+        (\texttt{ChartCard} $\sim$ 400 ko) — le découpage pourra être revu.
+  \item \textbf{Devise} : la conversion de montant (USD/DZD/EUR) est
+        aujourd'hui un simple changement d'affichage (aucune conversion de
+        taux) via \texttt{utils/money.js}.
+\end{enumerate}
+
+\section{Recommandations backend}
+
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Base} : PostgreSQL (relations produits/commandes/clients) ou
+        SQLite en phase de test ; index sur \texttt{orders.wilaya},
+        \texttt{orders.status}, \texttt{products.category}.
+  \item \textbf{Authentification} : JWT (expiration 8 h) + \texttt{refresh};
+        mots de passe bcrypt/PBKDF2 ; verrouillage côté serveur.
+  \item \textbf{Statuts} : énumérations conformes à \texttt{statuses.js}.
+  \item \textbf{Coquilles} : fournir le même \emph{shape} JSON que les stores
+        actuels pour minimiser les modifications de l'UI.
+  \item \textbf{Seed} : un script de seed doit reproduire
+        \texttt{buildSeed()} (58 wilayas, catalogue, commandes historiques)
+        pour la recette.
+\end{itemize}
+
+\end{document}
