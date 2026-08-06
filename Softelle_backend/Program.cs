@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 using Softelle.Api.Data;
 using Softelle.Api.Hubs;
 using Softelle.Api.Security;
@@ -33,10 +34,25 @@ if (corsOrigins is { Length: > 0 })
 }
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
+    if (!string.IsNullOrWhiteSpace(databaseUrl))
+    {
+        var builderNpgsql = new NpgsqlConnectionStringBuilder(databaseUrl)
+        {
+            Pooling = true,
+            SslMode = SslMode.Prefer,
+        };
+        connectionString = builderNpgsql.ToString();
+    }
+}
+
 if (string.IsNullOrWhiteSpace(connectionString))
 {
     throw new InvalidOperationException(
-        "Chaîne de connexion manquante. Définissez la variable d'environnement ConnectionStrings__DefaultConnection.");
+        "Chaîne de connexion manquante. Définissez la variable d'environnement ConnectionStrings__DefaultConnection ou DATABASE_URL.");
 }
 
 builder.Services.AddControllers();
