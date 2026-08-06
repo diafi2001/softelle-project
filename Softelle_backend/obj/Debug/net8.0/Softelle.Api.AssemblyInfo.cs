@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Softelle.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+d941f91fe15b976ab431ae38c700cfc419d49975")]
 [assembly: System.Reflection.AssemblyProductAttribute("Softelle.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Softelle.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

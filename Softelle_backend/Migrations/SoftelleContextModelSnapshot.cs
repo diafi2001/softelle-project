@@ -105,6 +105,18 @@ namespace Softelle.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Image")
+                        .HasColumnType("text")
+                        .HasColumnName("image");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
                     b.Property<string>("Name")
                         .HasColumnType("text")
                         .HasColumnName("name");
@@ -169,6 +181,45 @@ namespace Softelle.Api.Migrations
                         .HasDatabaseName("ix_clients_role_id");
 
                     b.ToTable("clients", (string)null);
+                });
+
+            modelBuilder.Entity("Softelle.Api.Data.Entities.Collection", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Href")
+                        .HasColumnType("text")
+                        .HasColumnName("href");
+
+                    b.Property<string>("Image")
+                        .HasColumnType("text")
+                        .HasColumnName("image");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("Tagline")
+                        .HasColumnType("text")
+                        .HasColumnName("tagline");
+
+                    b.HasKey("Id")
+                        .HasName("pk_collections");
+
+                    b.ToTable("collections", (string)null);
                 });
 
             modelBuilder.Entity("Softelle.Api.Data.Entities.Color", b =>
@@ -436,6 +487,10 @@ namespace Softelle.Api.Migrations
                     b.Property<decimal?>("DeliveryFee")
                         .HasColumnType("numeric")
                         .HasColumnName("delivery_fee");
+
+                    b.Property<string>("DeliveryType")
+                        .HasColumnType("text")
+                        .HasColumnName("delivery_type");
 
                     b.Property<decimal?>("Discount")
                         .HasColumnType("numeric")
@@ -711,6 +766,10 @@ namespace Softelle.Api.Migrations
                     b.Property<bool>("IsVerified")
                         .HasColumnType("boolean")
                         .HasColumnName("is_verified");
+
+                    b.Property<string>("Location")
+                        .HasColumnType("text")
+                        .HasColumnName("location");
 
                     b.Property<string>("Message")
                         .HasColumnType("text")

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Softelle.Api.Data;
 using Softelle.Api.Data.Entities;
@@ -17,6 +18,7 @@ public class PublicSettingsController : ControllerBase
         _context = context;
     }
 
+    [EnableRateLimiting("read")]
     [HttpGet]
     public async Task<IActionResult> Get()
     {

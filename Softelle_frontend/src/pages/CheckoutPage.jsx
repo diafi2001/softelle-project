@@ -43,41 +43,6 @@ function buildSchema(t) {
         .or(z.literal('')),
       delivery: z.enum(['home', 'commune']),
       payment: z.enum(['cod', 'card']),
-      cardName: z.string().optional(),
-      cardNumber: z.string().optional(),
-      cardExpiry: z.string().optional(),
-      cardCvc: z.string().optional(),
-    })
-    .superRefine((data, ctx) => {
-      if (data.payment !== 'card') return
-      if (!data.cardName || data.cardName.trim().length < 3) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['cardName'],
-          message: t('checkout.placeCardName'),
-        })
-      }
-      if (!/^\d{15,16}$/.test((data.cardNumber ?? '').replace(/\s/g, ''))) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['cardNumber'],
-          message: t('checkout.placeCardNumber'),
-        })
-      }
-      if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(data.cardExpiry ?? '')) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['cardExpiry'],
-          message: t('checkout.placeCardExpiry'),
-        })
-      }
-      if (!/^\d{3,4}$/.test(data.cardCvc ?? '')) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['cardCvc'],
-          message: t('checkout.placeCardCvc'),
-        })
-      }
     })
 }
 
@@ -140,7 +105,7 @@ function CheckoutPage() {
   const removePersistedCoupon = useCartStore((state) => state.removeCoupon)
   const cartSubtotal = useCartStore(selectSubtotal)
   const currentUser = useAuthStore(selectCurrentUser)
-  const addOrder = useAuthStore((state) => state.addOrder)
+  const refreshUser = useAuthStore((state) => state.refreshUser)
   const showToast = useToastStore((state) => state.show)
   const [submitting, setSubmitting] = useState(false)
   const [couponCode, setCouponCode] = useState('')
@@ -260,16 +225,14 @@ function CheckoutPage() {
       ? 'home'
       : delivery
   const freeShipping =
-    settingsLoaded &&
-    effectiveDelivery === 'home' &&
-    subtotal - discount >= shippingSettings.freeThreshold
+    settingsLoaded && subtotal - discount >= shippingSettings.freeThreshold
   const shipping =
     !settingsLoaded
       ? 0
-      : effectiveDelivery === 'commune'
-        ? wilayaShipping?.communeFee ?? 0
-        : freeShipping
-          ? 0
+      : freeShipping
+        ? 0
+        : effectiveDelivery === 'commune'
+          ? wilayaShipping?.communeFee ?? 0
           : wilayaShipping?.homeFee ?? 0
   const total = subtotal - discount + shipping
 
@@ -295,7 +258,12 @@ function CheckoutPage() {
       description: t('checkout.deliveryCommuneDesc', {
         days: shippingSettings?.communeDays ?? '—',
       }),
-      price: formatMoney(wilayaShipping?.communeFee ?? 0),
+      price: t('checkout.deliveryCommunePrice', {
+        threshold: settingsLoaded
+          ? formatMoney(shippingSettings.freeThreshold, undefined, { digits: 0 })
+          : '—',
+        fee: formatMoney(wilayaShipping?.communeFee ?? 0),
+      }),
       disabled: !settingsLoaded || wilayaShipping?.communeEnabled === false,
       Icon: MapPin,
     },
@@ -313,6 +281,8 @@ function CheckoutPage() {
       label: t('checkout.payCard'),
       description: t('checkout.payCardDesc'),
       Icon: CreditCard,
+      disabled: true,
+      soon: true,
     },
   ]
 
@@ -368,20 +338,29 @@ function CheckoutPage() {
 
     setSubmitting(true)
     try {
-      const guestResponse = await fetch('/api/clients/guest', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          firstName: data.firstName,
-          lastName: data.lastName,
-          email: data.email || undefined,
-          phone: data.phone,
-        }),
-      })
-      if (!guestResponse.ok) {
-        throw new Error('guest')
+      let clientId
+      let authorization
+
+      if (currentUser) {
+        clientId = currentUser.id
+        authorization = `Bearer ${useAuthStore.getState().token}`
+      } else {
+        const guestResponse = await fetch('/api/clients/guest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            firstName: data.firstName,
+            lastName: data.lastName,
+            email: data.email || undefined,
+            phone: data.phone,
+          }),
+        })
+        if (!guestResponse.ok) {
+          throw new Error('guest')
+        }
+        const guest = await guestResponse.json()
+        clientId = guest.id
       }
-      const guest = await guestResponse.json()
 
       if (communeId == null) {
         throw new Error('commune')
@@ -389,13 +368,17 @@ function CheckoutPage() {
 
       const orderResponse = await fetch('/api/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(authorization ? { Authorization: authorization } : {}),
+        },
         body: JSON.stringify({
-          clientId: guest.id,
+          clientId,
           communeId,
           address: data.address,
           phone: data.phone,
           paymentMethod: data.payment,
+          delivery: data.delivery,
           source: 'store',
           couponCode: coupon?.code,
           items: numericItems,
@@ -406,6 +389,10 @@ function CheckoutPage() {
       }
       const order = await orderResponse.json()
 
+      if (currentUser) {
+        refreshUser()
+      }
+
       const deliveryLabel = deliveryOptions.find(
         (option) => option.value === delivery,
       ).label
@@ -413,16 +400,6 @@ function CheckoutPage() {
         (option) => option.value === payment,
       ).label
 
-      if (currentUser) {
-        addOrder({
-          orderNumber: order.orderNumber,
-          total: order.total,
-          itemCount: order.quantity,
-          deliveryLabel,
-          paymentLabel,
-          date: order.createdAt ?? new Date().toISOString(),
-        })
-      }
       navigate('/order-confirmation', {
         state: {
           orderNumber: order.orderNumber,
@@ -633,6 +610,7 @@ function CheckoutPage() {
                     name="payment"
                     value={option.value}
                     active={payment === option.value}
+                    disabled={option.disabled}
                   >
                     <div className="flex w-full items-center gap-3">
                       <option.Icon
@@ -651,48 +629,14 @@ function CheckoutPage() {
                           {option.description}
                         </p>
                       </div>
+                      {option.soon && (
+                        <span className="ml-auto inline-flex items-center rounded-full bg-ink px-2.5 py-1 text-[10px] font-semibold tracking-wide text-ivory uppercase">
+                          {t('checkout.cardSoon')}
+                        </span>
+                      )}
                     </div>
                   </RadioCard>
                 ))}
-
-                {payment === 'card' && (
-                  <div className="grid gap-4 rounded-2xl border border-ink/10 bg-white p-5 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <Field
-                        label={t('checkout.cardName')}
-                        placeholder="AMELIA DURAND"
-                        error={errors.cardName?.message}
-                        {...register('cardName')}
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <Field
-                        label={t('checkout.cardNumber')}
-                        placeholder="4242 4242 4242 4242"
-                        inputMode="numeric"
-                        error={errors.cardNumber?.message}
-                        {...register('cardNumber')}
-                      />
-                    </div>
-                    <Field
-                      label={t('checkout.cardExpiry')}
-                      placeholder="MM/AA"
-                      error={errors.cardExpiry?.message}
-                      {...register('cardExpiry')}
-                    />
-                    <Field
-                      label={t('checkout.cardCvc')}
-                      placeholder="123"
-                      inputMode="numeric"
-                      error={errors.cardCvc?.message}
-                      {...register('cardCvc')}
-                    />
-                    <p className="flex items-center gap-2 text-xs font-light text-muted sm:col-span-2">
-                      <ShieldCheck size={15} className="text-emerald-700" />
-                      {t('checkout.cardSecure')}
-                    </p>
-                  </div>
-                )}
               </div>
             </section>
           </div>

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { hashPassword, verifyPassword, generateSalt, generateToken } from '../utils/crypto'
+import { hashPassword, verifyPassword, generateSalt } from '../utils/crypto'
 import { api, ApiError } from '../lib/api'
 
 export const ROLES = {
@@ -11,6 +11,7 @@ export const ROLES = {
       'orders',
       'products',
       'categories',
+      'collections',
       'customers',
       'reviews',
       'coupons',
@@ -29,6 +30,7 @@ export const ROLES = {
       'orders',
       'products',
       'categories',
+      'collections',
       'customers',
       'reviews',
       'coupons',
@@ -48,11 +50,6 @@ export const SESSION_TTL = 8 * 60 * 60 * 1000
 export const MAX_ATTEMPTS = 5
 export const ATTEMPT_WINDOW = 15 * 60 * 1000
 export const LOCK_WINDOW = 15 * 60 * 1000
-
-export const DEFAULT_CREDENTIALS = {
-  email: 'admin@softelle.com',
-  password: 'Admin@1234',
-}
 
 let seedPromise = null
 
@@ -77,7 +74,6 @@ export const useAdminAuthStore = create(
               id: 'adm-1',
               name: 'Amelia Laurent',
               email: 'admin@softelle.com',
-              password: 'Admin@1234',
               role: 'super_admin',
               phone: '0550 00 00 01',
               createdAt: new Date('2025-01-12T09:00:00Z').toISOString(),
@@ -87,7 +83,6 @@ export const useAdminAuthStore = create(
               id: 'adm-2',
               name: 'Khadija Benali',
               email: 'manager@softelle.com',
-              password: 'Manager@1234',
               role: 'manager',
               phone: '0550 00 00 02',
               createdAt: new Date('2025-03-02T09:00:00Z').toISOString(),
@@ -97,22 +92,14 @@ export const useAdminAuthStore = create(
               id: 'adm-3',
               name: 'Lina Meziane',
               email: 'support@softelle.com',
-              password: 'Support@1234',
               role: 'support',
               phone: '0550 00 00 03',
               createdAt: new Date('2025-06-20T09:00:00Z').toISOString(),
               lastLogin: null,
             },
           ]
-          const seeded = []
-          for (const admin of seedAdmins) {
-            const salt = generateSalt()
-            const hash = await hashPassword(admin.password, salt)
-            const { password: _password, ...rest } = admin
-            seeded.push({ ...rest, salt, passwordHash: hash })
-          }
           set({
-            admins: seeded,
+            admins: seedAdmins,
             status: 'ready',
             audit: [
               {
@@ -183,7 +170,7 @@ export const useAdminAuthStore = create(
             return { error: 'invalid' }
           }
           get().recordAttempt(normalized, true)
-          const token = data.token ?? generateToken()
+          const token = data.token
           const session = {
             token,
             adminId: String(user.id),
@@ -226,43 +213,8 @@ export const useAdminAuthStore = create(
           }
         }
 
-        const admin = get().admins.find((item) => item.email === normalized)
-        if (!admin) {
-          get().recordAttempt(normalized, false)
-          return { error: 'invalid' }
-        }
-        const valid = await verifyPassword(password, admin.salt, admin.passwordHash)
-        if (!valid) {
-          get().recordAttempt(normalized, false)
-          return { error: 'invalid' }
-        }
-        get().recordAttempt(normalized, true)
-        const token = generateToken()
-        const session = {
-          token,
-          adminId: admin.id,
-          issuedAt: new Date().toISOString(),
-          expiresAt: new Date(Date.now() + SESSION_TTL).toISOString(),
-        }
-        const lastLogin = new Date().toISOString()
-        set((state) => ({
-          session,
-          admins: state.admins.map((item) =>
-            item.id === admin.id ? { ...item, lastLogin } : item,
-          ),
-          audit: [
-            {
-              id: `aud-${Date.now()}`,
-              adminId: admin.id,
-              adminName: admin.name,
-              action: 'auth.login',
-              detail: `Signed in as ${admin.role}`,
-              timestamp: lastLogin,
-            },
-            ...state.audit,
-          ].slice(0, 200),
-        }))
-        return { error: null, admin }
+        get().recordAttempt(normalized, false)
+        return { error: 'invalid' }
       },
 
       logout: (reason = 'auth.logout') => {
@@ -304,6 +256,7 @@ export const useAdminAuthStore = create(
         const session = get().session
         const admin = get().admins.find((item) => item.id === session?.adminId)
         if (!admin) return { error: 'noSession' }
+        if (!admin.passwordHash) return { error: 'invalidCurrent' }
         const valid = await verifyPassword(currentPassword, admin.salt, admin.passwordHash)
         if (!valid) return { error: 'invalidCurrent' }
         const salt = generateSalt()

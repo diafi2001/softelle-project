@@ -1,12 +1,8 @@
+import { useEffect } from 'react'
 import { SlidersHorizontal, X } from 'lucide-react'
 import { COLOR_OPTIONS } from '../../constants/colors'
+import { useCategoriesStore } from '../../store/categoriesStore'
 import { useTranslation } from '../../hooks/useTranslation'
-const CATEGORY_KEYS = {
-  sleepwear: 'home.catSleep',
-  pajamas: 'home.catPajamas',
-  robes: 'home.catRobes',
-  loungewear: 'home.catLounge',
-}
 
 const PRICE_KEYS = {
   'under-15000': 'shop.priceUnder15000',
@@ -69,6 +65,22 @@ function FilterSidebar({
   colorOptions = COLOR_OPTIONS,
 }) {
   const { t } = useTranslation()
+  const storeCategories = useCategoriesStore((state) => state.categories)
+  const fetchCategories = useCategoriesStore((state) => state.fetchCategories)
+
+  useEffect(() => {
+    fetchCategories()
+  }, [fetchCategories])
+
+  const categoryOptions =
+    storeCategories.length > 0
+      ? storeCategories
+      : [
+          { slug: 'sleepwear', name: 'Sleepwear' },
+          { slug: 'pajamas', name: 'Pajamas' },
+          { slug: 'robes', name: 'Robes' },
+          { slug: 'loungewear', name: 'Loungewear' },
+        ]
 
   const toggleIn = (key, value) => {
     const current = filters[key]
@@ -106,12 +118,12 @@ function FilterSidebar({
 
       <div className={isDrawer ? 'flex-1' : ''}>
         <FilterGroup title={t('shop.category')}>
-          {Object.entries(CATEGORY_KEYS).map(([value, key]) => (
+          {categoryOptions.map((category) => (
             <Checkbox
-              key={value}
-              label={t(key)}
-              checked={filters.category.includes(value)}
-              onChange={() => toggleIn('category', value)}
+              key={category.slug}
+              label={category.name}
+              checked={filters.category.includes(category.slug)}
+              onChange={() => toggleIn('category', category.slug)}
             />
           ))}
         </FilterGroup>

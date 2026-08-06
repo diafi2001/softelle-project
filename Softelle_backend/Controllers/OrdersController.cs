@@ -1,10 +1,12 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Softelle.Api.Data;
 using Softelle.Api.Data.Entities;
 using Softelle.Api.Dtos;
+using Softelle.Api.Security;
 using Softelle.Api.Services;
 
 namespace Softelle.Api.Controllers;
@@ -16,27 +18,120 @@ public class OrdersController : ControllerBase
     private readonly SoftelleContext _context;
     private readonly NotificationService _notifications;
     private readonly CouponService _coupons;
+    private readonly JwtService _jwt;
 
-    public OrdersController(SoftelleContext context, NotificationService notifications, CouponService coupons)
+    public OrdersController(SoftelleContext context, NotificationService notifications, CouponService coupons, JwtService jwt)
     {
         _context = context;
         _notifications = notifications;
         _coupons = coupons;
+        _jwt = jwt;
     }
 
-    private async Task<decimal> GetFreeShippingThresholdAsync()
+    private sealed record WilayaFee(decimal HomeFee, decimal CommuneFee);
+
+    private sealed record ShippingSettings(
+        decimal FreeThreshold,
+        decimal DefaultHomeFee,
+        decimal DefaultCommuneFee,
+        Dictionary<string, WilayaFee> WilayasByCode,
+        Dictionary<string, WilayaFee> WilayasByName);
+
+    private async Task<ShippingSettings> GetShippingSettingsAsync()
     {
         var setting = await _context.Settings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == "shipping");
+        var freeThreshold = 75m;
+        var defaultHomeFee = 6m;
+        var defaultCommuneFee = 3m;
+        var byCode = new Dictionary<string, WilayaFee>(StringComparer.OrdinalIgnoreCase);
+        var byName = new Dictionary<string, WilayaFee>(StringComparer.OrdinalIgnoreCase);
+
         if (setting?.Value is not null)
         {
-            using var doc = JsonDocument.Parse(setting.Value);
-            if (doc.RootElement.TryGetProperty("freeThreshold", out var t) && t.TryGetDecimal(out var threshold))
-                return threshold;
+            try
+            {
+                using var doc = JsonDocument.Parse(setting.Value);
+                var root = doc.RootElement;
+                if (root.TryGetProperty("freeThreshold", out var ft) && ft.TryGetDecimal(out var ftv))
+                    freeThreshold = ftv;
+                if (root.TryGetProperty("defaultHomeFee", out var dh) && dh.TryGetDecimal(out var dhv))
+                    defaultHomeFee = dhv;
+                if (root.TryGetProperty("defaultCommuneFee", out var dc) && dc.TryGetDecimal(out var dcv))
+                    defaultCommuneFee = dcv;
+                if (root.TryGetProperty("wilayas", out var arr) && arr.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in arr.EnumerateArray())
+                    {
+                        var code = item.TryGetProperty("code", out var c) ? c.ToString() : null;
+                        var name = item.TryGetProperty("name", out var n) ? n.GetString() : null;
+                        if (string.IsNullOrEmpty(code) && string.IsNullOrWhiteSpace(name))
+                            continue;
+                        var home = item.TryGetProperty("homeFee", out var h) && h.TryGetDecimal(out var hv)
+                            ? hv
+                            : defaultHomeFee;
+                        var commune = item.TryGetProperty("communeFee", out var cf) && cf.TryGetDecimal(out var cfv)
+                            ? cfv
+                            : defaultCommuneFee;
+                        var fee = new WilayaFee(home, commune);
+                        if (!string.IsNullOrEmpty(code))
+                            byCode[code!] = fee;
+                        if (!string.IsNullOrWhiteSpace(name))
+                            byName[name!] = fee;
+                    }
+                }
+            }
+            catch
+            {
+                // keep defaults
+            }
         }
 
-        return 75;
+        return new ShippingSettings(freeThreshold, defaultHomeFee, defaultCommuneFee, byCode, byName);
     }
 
+    private async Task<decimal> ComputeDeliveryFeeAsync(
+        decimal subtotal,
+        decimal discount,
+        string? deliveryType,
+        Commune commune)
+    {
+        var settings = await GetShippingSettingsAsync();
+
+        WilayaFee? wilayaFee = null;
+        if (commune.Willaya is not null)
+        {
+            wilayaFee = settings.WilayasByName.TryGetValue(commune.Willaya.Name ?? "", out var byName)
+                ? byName
+                : null;
+            if (wilayaFee is null && !string.IsNullOrEmpty(commune.Willaya.Code))
+                settings.WilayasByCode.TryGetValue(commune.Willaya.Code!, out wilayaFee);
+            if (wilayaFee is null)
+                settings.WilayasByCode.TryGetValue(commune.Willaya.Id.ToString(), out wilayaFee);
+        }
+
+        var isCommune = string.Equals(deliveryType, "commune", StringComparison.OrdinalIgnoreCase);
+
+        decimal fee;
+        if (subtotal - discount >= settings.FreeThreshold)
+        {
+            fee = 0;
+        }
+        else if (isCommune)
+        {
+            fee = wilayaFee?.CommuneFee ?? settings.DefaultCommuneFee;
+        }
+        else
+        {
+            fee = wilayaFee?.HomeFee ?? settings.DefaultHomeFee;
+        }
+
+        if (wilayaFee is null && settings.DefaultHomeFee <= 0 && settings.DefaultCommuneFee <= 0)
+            fee = commune.DeliveryPrice ?? 0;
+
+        return fee;
+    }
+
+    [EnableRateLimiting("read")]
     [HttpGet("track/{orderNumber}")]
     public async Task<IActionResult> TrackByNumber(string orderNumber, [FromQuery] string? phone)
     {
@@ -92,6 +187,7 @@ public class OrdersController : ControllerBase
         return Ok(ToResponse(order));
     }
 
+    [EnableRateLimiting("write")]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] OrderRequest request)
     {
@@ -105,6 +201,9 @@ public class OrdersController : ControllerBase
         var client = await _context.Clients.FindAsync(request.ClientId.Value);
         if (client is null)
             return BadRequest(new { message = "Client introuvable." });
+
+        if (client.HasAccount == true && _jwt.GetUserId(User) != client.Id)
+            return Unauthorized(new { message = "Impossible de passer une commande au nom de ce client." });
 
         var commune = await _context.Communes
             .Include(c => c.Willaya)
@@ -149,26 +248,31 @@ public class OrdersController : ControllerBase
         if (!string.IsNullOrWhiteSpace(request.CouponCode) && coupon is null)
             return BadRequest(new { message = couponError ?? "Code promotionnel invalide." });
 
-        var deliveryFee = (subtotal - discount) >= await GetFreeShippingThresholdAsync() ? 0 : commune.DeliveryPrice ?? 0;
+        var deliveryFee = await ComputeDeliveryFeeAsync(subtotal, discount, request.Delivery, commune);
         var total = subtotal - discount + deliveryFee;
         var now = DateTime.UtcNow;
-        var lastId = await _context.Orders.MaxAsync(o => (long?)o.Id) ?? 0;
         var pendingStatusId = await _context.OrderStatuses
             .Where(s => s.Name == "pending")
             .Select(s => s.Id)
             .FirstAsync();
 
+        await using var tx = await _context.Database.BeginTransactionAsync();
+
         foreach (var item in request.Items)
         {
-            if (products.TryGetValue(item.ProductId, out var product))
-                product.Stock = Math.Max(0, (product.Stock ?? 0) - item.Quantity);
+            var affected = await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE products SET stock = stock - {item.Quantity} WHERE id = {item.ProductId} AND stock >= {item.Quantity}");
+            if (affected == 0)
+            {
+                await tx.RollbackAsync();
+                return BadRequest(new { message = $"Stock insuffisant pour le produit {item.ProductId}." });
+            }
         }
 
         var order = new Order
         {
             ClientId = client.Id,
             CommuneId = commune.Id,
-            OrderNumber = $"SL-{1000 + lastId + 1}",
             Subtotal = subtotal,
             Discount = discount,
             DeliveryFee = deliveryFee,
@@ -176,6 +280,7 @@ public class OrdersController : ControllerBase
             CreatedAt = now,
             UpdatedAt = now,
             PaymentMethod = request.PaymentMethod,
+            DeliveryType = request.Delivery,
             Address = request.Address,
             Phone = request.Phone,
             Notes = request.Notes,
@@ -193,8 +298,21 @@ public class OrdersController : ControllerBase
 
         await _context.SaveChangesAsync();
 
+        order.OrderNumber = $"SL-{1000 + order.Id}";
+        await _context.SaveChangesAsync();
+
         if (coupon is not null)
-            await _coupons.IncrementUsageAsync(coupon.Id);
+        {
+            var used = await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE coupons SET used_count = used_count + 1 WHERE id = {coupon.Id} AND (usage_limit IS NULL OR used_count < usage_limit)");
+            if (used == 0)
+            {
+                await tx.RollbackAsync();
+                return BadRequest(new { message = "Ce code promotionnel a atteint sa limite d'utilisation." });
+            }
+        }
+
+        await tx.CommitAsync();
 
         await _notifications.CreateAsync(
             "new_order",
@@ -250,8 +368,14 @@ public class OrdersController : ControllerBase
                 });
             }
 
-            var commune = await _context.Communes.FindAsync(order.CommuneId);
-            var deliveryFee = subtotal >= await GetFreeShippingThresholdAsync() ? 0 : commune?.DeliveryPrice ?? 0;
+            var commune = await _context.Communes
+                .Include(c => c.Willaya)
+                .FirstOrDefaultAsync(c => c.Id == order.CommuneId);
+            var deliveryFee = await ComputeDeliveryFeeAsync(
+                subtotal,
+                order.Discount ?? 0,
+                order.DeliveryType,
+                commune ?? new Commune());
             order.Subtotal = subtotal;
             order.Discount = 0;
             order.DeliveryFee = deliveryFee;
@@ -407,6 +531,7 @@ public class OrdersController : ControllerBase
             DeliveryFee = order.DeliveryFee ?? 0,
             Total = order.TotalAmount ?? 0,
             PaymentMethod = order.PaymentMethod,
+            DeliveryType = order.DeliveryType,
             Status = timeline.LastOrDefault()?.Status,
             Source = order.Source,
             Notes = order.Notes,

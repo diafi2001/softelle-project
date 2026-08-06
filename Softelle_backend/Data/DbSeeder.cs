@@ -7,7 +7,7 @@ namespace Softelle.Api.Data;
 
 public static class DbSeeder
 {
-    public static void Seed(SoftelleContext context)
+    public static void Seed(SoftelleContext context, Microsoft.Extensions.Configuration.IConfiguration configuration)
     {
         if (!context.Roles.Any())
         {
@@ -20,43 +20,41 @@ public static class DbSeeder
         var adminRoleId = context.Roles.First(r => r.Name == "ADMIN").Id;
         if (!context.Clients.Any(c => c.RoleId == adminRoleId))
         {
-            context.Clients.AddRange(
-                new Client
+            var admins = new List<Client>();
+
+            AddAdmin("Seed:AdminPassword", "admin@softelle.com", "Amelia", "Laurent", "0550 00 00 01", "super_admin");
+            AddAdmin("Seed:ManagerPassword", "manager@softelle.com", "Khadija", "Benali", "0550 00 00 02", "manager");
+            AddAdmin("Seed:SupportPassword", "support@softelle.com", "Lina", "Meziane", "0550 00 00 03", "support");
+
+            if (admins.Count > 0)
+            {
+                context.Clients.AddRange(admins);
+                context.SaveChanges();
+            }
+            else
+            {
+                Console.WriteLine("[DbSeeder] Aucun mot de passe admin fourni (Seed:*Password) — comptes admin non créés.");
+            }
+
+            void AddAdmin(string configKey, string email, string firstName, string lastName, string phone, string adminRole)
+            {
+                var password = configuration[configKey];
+                if (string.IsNullOrWhiteSpace(password))
+                    return;
+
+                admins.Add(new Client
                 {
                     RoleId = adminRoleId,
-                    FirstName = "Amelia",
-                    LastName = "Laurent",
-                    Email = "admin@softelle.com",
-                    Phone = "0550 00 00 01",
+                    FirstName = firstName,
+                    LastName = lastName,
+                    Email = email,
+                    Phone = phone,
                     HasAccount = true,
-                    PasswordHash = PasswordHasher.Hash("Admin@1234"),
-                    AdminRole = "super_admin",
-                    CreatedAt = DateTime.UtcNow,
-                },
-                new Client
-                {
-                    RoleId = adminRoleId,
-                    FirstName = "Khadija",
-                    LastName = "Benali",
-                    Email = "manager@softelle.com",
-                    Phone = "0550 00 00 02",
-                    HasAccount = true,
-                    PasswordHash = PasswordHasher.Hash("Manager@1234"),
-                    AdminRole = "manager",
-                    CreatedAt = DateTime.UtcNow,
-                },
-                new Client
-                {
-                    RoleId = adminRoleId,
-                    FirstName = "Lina",
-                    LastName = "Meziane",
-                    Email = "support@softelle.com",
-                    Phone = "0550 00 00 03",
-                    HasAccount = true,
-                    PasswordHash = PasswordHasher.Hash("Support@1234"),
-                    AdminRole = "support",
+                    PasswordHash = PasswordHasher.Hash(password),
+                    AdminRole = adminRole,
                     CreatedAt = DateTime.UtcNow,
                 });
+            }
         }
 
         if (!context.OrderStatuses.Any())
@@ -285,6 +283,55 @@ public static class DbSeeder
 
             foreach (var (key, value) in defaults)
                 context.Settings.Add(new Setting { Key = key, Value = JsonSerializer.Serialize(value) });
+        }
+
+        var categoryDefaults = new Dictionary<string, (string Description, string Image)>
+        {
+            ["Sleepwear"] = ("Silk & satin sets", "https://picsum.photos/seed/softelle-sleep/600/760"),
+            ["Pajamas"] = ("Classic & cozy sets", "https://picsum.photos/seed/softelle-pajamas/600/760"),
+            ["Robes"] = ("Elegant evening robes", "https://picsum.photos/seed/softelle-robes/600/760"),
+            ["Loungewear"] = ("Soft comfort, all day", "https://picsum.photos/seed/softelle-lounge/600/760"),
+        };
+        foreach (var (name, defaults) in categoryDefaults)
+        {
+            var category = context.Categories.FirstOrDefault(c => c.Name == name);
+            if (category is null) continue;
+            if (string.IsNullOrWhiteSpace(category.Image))
+                category.Image = defaults.Image;
+            if (string.IsNullOrWhiteSpace(category.Description))
+                category.Description = defaults.Description;
+        }
+
+        if (!context.Collections.Any())
+        {
+            context.Collections.AddRange(
+                new Collection
+                {
+                    Name = "Pure Silk",
+                    Tagline = "The feel of a dream",
+                    Image = "https://picsum.photos/seed/softelle-silk/800/1000",
+                    Href = "/shop?category=silk",
+                    IsActive = true,
+                    SortOrder = 1,
+                },
+                new Collection
+                {
+                    Name = "Satin Evenings",
+                    Tagline = "Elegance in every thread",
+                    Image = "https://picsum.photos/seed/softelle-satin/800/1000",
+                    Href = "/shop?category=satin",
+                    IsActive = true,
+                    SortOrder = 2,
+                },
+                new Collection
+                {
+                    Name = "Everyday Softness",
+                    Tagline = "Comfort that stays with you",
+                    Image = "https://picsum.photos/seed/softelle-everyday/800/1000",
+                    Href = "/shop?category=loungewear",
+                    IsActive = true,
+                    SortOrder = 3,
+                });
         }
 
         context.SaveChanges();

@@ -41,13 +41,4 @@ public class CouponService
 
         return (coupon, discount, null);
     }
-
-    public async Task IncrementUsageAsync(long couponId)
-    {
-        var coupon = await _context.Coupons.FirstOrDefaultAsync(c => c.Id == couponId);
-        if (coupon is null)
-            return;
-        coupon.UsedCount += 1;
-        await _context.SaveChangesAsync();
-    }
 }

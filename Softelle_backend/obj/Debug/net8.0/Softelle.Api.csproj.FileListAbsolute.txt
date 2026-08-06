@@ -117,3 +117,6 @@ C:\Users\aboub\Desktop\softelle project\Softelle_backend\bin\Debug\net8.0\Micros
 C:\Users\aboub\Desktop\softelle project\Softelle_backend\bin\Debug\net8.0\Microsoft.IdentityModel.Protocols.OpenIdConnect.dll
 C:\Users\aboub\Desktop\softelle project\Softelle_backend\bin\Debug\net8.0\Microsoft.IdentityModel.Tokens.dll
 C:\Users\aboub\Desktop\softelle project\Softelle_backend\bin\Debug\net8.0\System.IdentityModel.Tokens.Jwt.dll
+C:\Users\aboub\Desktop\softelle project\Softelle_backend\bin\Debug\net8.0\SixLabors.ImageSharp.dll
+C:\Users\aboub\Desktop\softelle project\Softelle_backend\bin\Debug\net8.0\Softelle.Api.staticwebassets.runtime.json
+C:\Users\aboub\Desktop\softelle project\Softelle_backend\obj\Debug\net8.0\Softelle.Api.sourcelink.json

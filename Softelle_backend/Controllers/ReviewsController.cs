@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Softelle.Api.Data;
 using Softelle.Api.Data.Entities;
@@ -26,6 +27,7 @@ public class ReviewsController : ControllerBase
         _notifications = notifications;
     }
 
+    [EnableRateLimiting("read")]
     [HttpGet("/api/products/{id:long}/reviews")]
     public async Task<IActionResult> GetByProduct(long id)
     {
@@ -48,6 +50,7 @@ public class ReviewsController : ControllerBase
                 Rating = r.Rating ?? 0,
                 Title = r.Title,
                 Text = r.Message,
+                Location = r.Location,
                 Status = r.Status ?? "",
                 Verified = r.IsVerified,
                 CreatedAt = r.CreatedAt,
@@ -57,6 +60,7 @@ public class ReviewsController : ControllerBase
         return Ok(reviews);
     }
 
+    [EnableRateLimiting("read")]
     [HttpGet("/api/products/{id:long}/reviews/stats")]
     public async Task<IActionResult> GetStats(long id)
     {
@@ -86,18 +90,64 @@ public class ReviewsController : ControllerBase
         });
     }
 
-    [Authorize]
+    [EnableRateLimiting("read")]
+    [HttpGet("featured")]
+    public async Task<IActionResult> GetFeatured([FromQuery] int limit = 6)
+    {
+        var reviews = await _context.Reviews
+            .AsNoTracking()
+            .Include(r => r.Client)
+            .Include(r => r.Product)
+            .Where(r => r.Status == "approved")
+            .OrderByDescending(r => r.CreatedAt)
+            .Take(Math.Clamp(limit, 1, 50))
+            .Select(r => new ReviewResponse
+            {
+                Id = r.Id,
+                ProductId = r.ProductId,
+                ProductName = r.Product.Name ?? "",
+                ClientId = r.ClientId,
+                CustomerName = (r.Client.FirstName + " " + r.Client.LastName).Trim(),
+                Rating = r.Rating ?? 0,
+                Title = r.Title,
+                Text = r.Message,
+                Location = r.Location,
+                Status = r.Status ?? "",
+                Verified = r.IsVerified,
+                CreatedAt = r.CreatedAt,
+            })
+            .ToListAsync();
+
+        return Ok(reviews);
+    }
+
+    [EnableRateLimiting("write")]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] ReviewRequest request)
     {
         if (request.Rating < 1 || request.Rating > 5)
             return BadRequest(new { message = "La note doit être comprise entre 1 et 5." });
 
+        if (string.IsNullOrWhiteSpace(request.Message))
+            return BadRequest(new { message = "Le commentaire est obligatoire." });
+
         var product = await _context.Products.FirstOrDefaultAsync(p => p.Id == request.ProductId);
         if (product is null)
             return BadRequest(new { message = "Produit introuvable." });
 
         var userId = _jwt.GetUserId(User);
+        if (userId == 0)
+            userId = request.ClientId ?? 0;
+        if (userId == 0)
+            return BadRequest(new { message = "Client introuvable." });
+
+        var client = await _context.Clients.FirstOrDefaultAsync(c => c.Id == userId);
+        if (client is null)
+            return BadRequest(new { message = "Client introuvable." });
+
+        if (client.HasAccount == true && _jwt.GetUserId(User) != client.Id)
+            return Unauthorized(new { message = "Impossible d'écrire un avis au nom de ce client." });
+
         var existing = await _context.Reviews
             .AnyAsync(r => r.ProductId == request.ProductId && r.ClientId == userId);
         if (existing)
@@ -113,6 +163,7 @@ public class ReviewsController : ControllerBase
             Rating = request.Rating,
             Title = request.Title?.Trim(),
             Message = request.Message?.Trim(),
+            Location = request.Location?.Trim(),
             Status = "pending",
             IsVerified = verified,
             CreatedAt = DateTime.UtcNow,
@@ -158,6 +209,7 @@ public class ReviewsController : ControllerBase
                 Rating = r.Rating ?? 0,
                 Title = r.Title,
                 Text = r.Message,
+                Location = r.Location,
                 Status = r.Status ?? "",
                 Verified = r.IsVerified,
                 CreatedAt = r.CreatedAt,
@@ -211,6 +263,7 @@ public class ReviewsController : ControllerBase
             Rating = r.Rating ?? 0,
             Title = r.Title,
             Text = r.Message,
+            Location = r.Location,
             Status = r.Status ?? "",
             Verified = r.IsVerified,
             CreatedAt = r.CreatedAt,

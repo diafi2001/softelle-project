@@ -15,6 +15,7 @@ public class OrderRequest
     public string? Address { get; set; }
     public string? Phone { get; set; }
     public string? PaymentMethod { get; set; }
+    public string? Delivery { get; set; }
     public string? Notes { get; set; }
     public string? Source { get; set; }
     public string? CouponCode { get; set; }
@@ -56,6 +57,7 @@ public class OrderResponse
     public decimal DeliveryFee { get; set; }
     public decimal Total { get; set; }
     public string? PaymentMethod { get; set; }
+    public string? DeliveryType { get; set; }
     public string? Status { get; set; }
     public string? Source { get; set; }
     public string? Notes { get; set; }

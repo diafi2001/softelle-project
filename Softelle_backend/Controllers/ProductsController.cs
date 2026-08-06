@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Softelle.Api.Data;
 using Softelle.Api.Data.Entities;
@@ -23,6 +24,7 @@ public class ProductsController : ControllerBase
         _notifications = notifications;
     }
 
+    [EnableRateLimiting("read")]
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
@@ -39,6 +41,7 @@ public class ProductsController : ControllerBase
         return Ok(products.Select(ToResponse));
     }
 
+    [EnableRateLimiting("read")]
     [HttpGet("{id:long}")]
     public async Task<IActionResult> GetById(long id)
     {

@@ -16,7 +16,9 @@ function toCategory(category) {
     id: String(category.id),
     name: category.name ?? '',
     slug: slugify(category.name ?? ''),
-    active: true,
+    description: category.description ?? '',
+    image: category.image ?? '',
+    active: category.isActive ?? true,
     productCount: Number(category.productCount ?? 0),
     createdAt: new Date().toISOString(),
   }
@@ -41,7 +43,12 @@ export const useCategoriesStore = create(
 
       addCategory: async (category) => {
         try {
-          const data = await api.post('/categories', { name: category.name })
+          const data = await api.post('/categories', {
+            name: category.name,
+            description: category.description,
+            image: category.image,
+            isActive: category.active,
+          })
           const record = { ...toCategory(data), ...category }
           set((state) => ({ categories: [record, ...state.categories] }))
           return record
@@ -55,7 +62,12 @@ export const useCategoriesStore = create(
         const current = get().categories.find((category) => category.id === String(id))
         if (!current) return
         try {
-          const data = await api.put(`/categories/${id}`, { name: patch.name || current.name })
+          const data = await api.put(`/categories/${id}`, {
+            name: patch.name || current.name,
+            description: patch.description ?? current.description,
+            image: patch.image ?? current.image,
+            isActive: patch.active ?? current.active,
+          })
           set((state) => ({
             categories: state.categories.map((category) =>
               category.id === String(id)
@@ -68,14 +80,26 @@ export const useCategoriesStore = create(
         }
       },
 
-      toggleActive: (id) =>
-        set((state) => ({
-          categories: state.categories.map((category) =>
-            category.id === String(id)
-              ? { ...category, active: !category.active }
-              : category,
-          ),
-        })),
+      toggleActive: async (id) => {
+        const current = get().categories.find((category) => category.id === String(id))
+        if (!current) return
+        const active = !current.active
+        try {
+          const data = await api.put(`/categories/${id}`, {
+            name: current.name,
+            description: current.description,
+            image: current.image,
+            isActive: active,
+          })
+          set((state) => ({
+            categories: state.categories.map((category) =>
+              category.id === String(id) ? { ...toCategory(data), ...current, active } : category,
+            ),
+          }))
+        } catch (error) {
+          set({ error: apiErrorMessage(error) })
+        }
+      },
 
       removeCategory: async (id) => {
         try {
