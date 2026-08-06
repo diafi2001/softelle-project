@@ -1,6 +1,8 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using EFCore.NamingConventions;
+using System.Net;
+using System.Net.Sockets;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -40,13 +42,53 @@ if (string.IsNullOrWhiteSpace(connectionString))
     var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
     if (!string.IsNullOrWhiteSpace(databaseUrl))
     {
-        var builderNpgsql = new NpgsqlConnectionStringBuilder(databaseUrl)
-        {
-            Pooling = true,
-            SslMode = SslMode.Prefer,
-        };
-        connectionString = builderNpgsql.ToString();
+        connectionString = GetConnectionStringFromDatabaseUrl(databaseUrl);
     }
+}
+else
+{
+    connectionString = GetConnectionStringWithIpv4Fallback(connectionString);
+}
+
+static string GetConnectionStringFromDatabaseUrl(string databaseUrl)
+{
+    var builderNpgsql = new NpgsqlConnectionStringBuilder(databaseUrl)
+    {
+        Pooling = true,
+        SslMode = SslMode.Prefer,
+    };
+
+    return GetConnectionStringWithIpv4Fallback(builderNpgsql.ToString());
+}
+
+static string GetConnectionStringWithIpv4Fallback(string connectionString)
+{
+    var builderNpgsql = new NpgsqlConnectionStringBuilder(connectionString)
+    {
+        Pooling = true,
+        SslMode = SslMode.Prefer,
+    };
+
+    if (!string.IsNullOrWhiteSpace(builderNpgsql.Host) &&
+        !IPAddress.TryParse(builderNpgsql.Host, out _))
+    {
+        try
+        {
+            var ipv4Address = Dns.GetHostAddresses(builderNpgsql.Host)
+                .FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);
+
+            if (ipv4Address is not null)
+            {
+                builderNpgsql.Host = ipv4Address.ToString();
+            }
+        }
+        catch (SocketException)
+        {
+            // Keep the original host if DNS cannot resolve.
+        }
+    }
+
+    return builderNpgsql.ToString();
 }
 
 if (string.IsNullOrWhiteSpace(connectionString))
