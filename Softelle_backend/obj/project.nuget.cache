@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "abEBLnOrUp0=",
+  "dgSpecHash": "yTMWQ5HsuHc=",
   "success": true,
-  "projectFilePath": "C:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\Softelle.Api.csproj",
+  "projectFilePath": "c:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\Softelle.Api.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\aboub\\.nuget\\packages\\efcore.namingconventions\\8.0.3\\efcore.namingconventions.8.0.3.nupkg.sha512",
     "C:\\Users\\aboub\\.nuget\\packages\\humanizer.core\\2.14.1\\humanizer.core.2.14.1.nupkg.sha512",

@@ -1,0 +1,53 @@
+{
+  "Files": [
+    {
+      "Id": "c:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\wwwroot\\uploads\\products\\2026\\08\\65c16618841b4970824a77ff4796c33b-thumb.webp",
+      "PackagePath": "staticwebassets\\uploads\\products\\2026\\08\\65c16618841b4970824a77ff4796c33b-thumb.webp"
+    },
+    {
+      "Id": "c:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\wwwroot\\uploads\\products\\2026\\08\\65c16618841b4970824a77ff4796c33b.webp",
+      "PackagePath": "staticwebassets\\uploads\\products\\2026\\08\\65c16618841b4970824a77ff4796c33b.webp"
+    },
+    {
+      "Id": "c:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\wwwroot\\uploads\\products\\2026\\08\\8937ef44aec1472f9795872fd41d7939-thumb.webp",
+      "PackagePath": "staticwebassets\\uploads\\products\\2026\\08\\8937ef44aec1472f9795872fd41d7939-thumb.webp"
+    },
+    {
+      "Id": "c:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\wwwroot\\uploads\\products\\2026\\08\\8937ef44aec1472f9795872fd41d7939.webp",
+      "PackagePath": "staticwebassets\\uploads\\products\\2026\\08\\8937ef44aec1472f9795872fd41d7939.webp"
+    },
+    {
+      "Id": "c:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\wwwroot\\uploads\\products\\2026\\08\\930648a5743a48b0983065e8d9932627-thumb.webp",
+      "PackagePath": "staticwebassets\\uploads\\products\\2026\\08\\930648a5743a48b0983065e8d9932627-thumb.webp"
+    },
+    {
+      "Id": "c:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\wwwroot\\uploads\\products\\2026\\08\\930648a5743a48b0983065e8d9932627.webp",
+      "PackagePath": "staticwebassets\\uploads\\products\\2026\\08\\930648a5743a48b0983065e8d9932627.webp"
+    },
+    {
+      "Id": "c:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\wwwroot\\uploads\\products\\2026\\08\\b5993753301d4f319fa8f1bba97bd793-thumb.webp",
+      "PackagePath": "staticwebassets\\uploads\\products\\2026\\08\\b5993753301d4f319fa8f1bba97bd793-thumb.webp"
+    },
+    {
+      "Id": "c:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\wwwroot\\uploads\\products\\2026\\08\\b5993753301d4f319fa8f1bba97bd793.webp",
+      "PackagePath": "staticwebassets\\uploads\\products\\2026\\08\\b5993753301d4f319fa8f1bba97bd793.webp"
+    },
+    {
+      "Id": "obj\\Release\\net8.0\\staticwebassets\\msbuild.Softelle.Api.Microsoft.AspNetCore.StaticWebAssets.props",
+      "PackagePath": "build\\Microsoft.AspNetCore.StaticWebAssets.props"
+    },
+    {
+      "Id": "obj\\Release\\net8.0\\staticwebassets\\msbuild.build.Softelle.Api.props",
+      "PackagePath": "build\\Softelle.Api.props"
+    },
+    {
+      "Id": "obj\\Release\\net8.0\\staticwebassets\\msbuild.buildMultiTargeting.Softelle.Api.props",
+      "PackagePath": "buildMultiTargeting\\Softelle.Api.props"
+    },
+    {
+      "Id": "obj\\Release\\net8.0\\staticwebassets\\msbuild.buildTransitive.Softelle.Api.props",
+      "PackagePath": "buildTransitive\\Softelle.Api.props"
+    }
+  ],
+  "ElementsToRemove": []
+}

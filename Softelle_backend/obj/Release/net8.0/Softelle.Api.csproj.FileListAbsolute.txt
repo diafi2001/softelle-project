@@ -117,3 +117,6 @@ C:\Users\aboub\Desktop\softelle project\Softelle_backend\obj\Release\net8.0\refi
 C:\Users\aboub\Desktop\softelle project\Softelle_backend\obj\Release\net8.0\Softelle.Api.pdb
 C:\Users\aboub\Desktop\softelle project\Softelle_backend\obj\Release\net8.0\Softelle.Api.genruntimeconfig.cache
 C:\Users\aboub\Desktop\softelle project\Softelle_backend\obj\Release\net8.0\ref\Softelle.Api.dll
+c:\Users\aboub\Desktop\softelle project\Softelle_backend\bin\Release\net8.0\Softelle.Api.staticwebassets.runtime.json
+c:\Users\aboub\Desktop\softelle project\Softelle_backend\bin\Release\net8.0\SixLabors.ImageSharp.dll
+c:\Users\aboub\Desktop\softelle project\Softelle_backend\obj\Release\net8.0\Softelle.Api.sourcelink.json

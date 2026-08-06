@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\Softelle.Api.csproj": {}
+    "c:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\Softelle.Api.csproj": {}
   },
   "projects": {
-    "C:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\Softelle.Api.csproj": {
+    "c:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\Softelle.Api.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\Softelle.Api.csproj",
+        "projectUniqueName": "c:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\Softelle.Api.csproj",
         "projectName": "Softelle.Api",
-        "projectPath": "C:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\Softelle.Api.csproj",
+        "projectPath": "c:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\Softelle.Api.csproj",
         "packagesPath": "C:\\Users\\aboub\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\obj\\",
+        "outputPath": "c:\\Users\\aboub\\Desktop\\softelle project\\Softelle_backend\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\aboub\\AppData\\Roaming\\NuGet\\NuGet.Config"
