@@ -8,6 +8,7 @@ import SearchOverlay from '../components/search/SearchOverlay'
 import ToastHost from '../components/ui/ToastHost'
 import { useLanguageStore } from '../store/languageStore'
 import { useProductsStore } from '../store/productsStore'
+import { useAuthStore } from '../store/authStore'
 import {
   usePublicSettingsStore,
   selectSettingsError,
@@ -19,11 +20,13 @@ function StoreLayout() {
   const fetchProducts = useProductsStore((state) => state.fetchProducts)
   const fetchSettings = usePublicSettingsStore((state) => state.fetchSettings)
   const settingsError = usePublicSettingsStore(selectSettingsError)
+  const initializeAuth = useAuthStore((state) => state.initialize)
 
   useEffect(() => {
     fetchProducts()
     fetchSettings()
-  }, [fetchProducts, fetchSettings])
+    initializeAuth()
+  }, [fetchProducts, fetchSettings, initializeAuth])
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })

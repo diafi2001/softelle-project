@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
-import { Copy, Eye, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { Copy, Eye, Loader2, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react'
 import { useAdminTranslation } from '../i18n/useAdminTranslation'
 import { useProductsStore } from '../stores/productsStore'
 import { useCategoriesStore } from '../stores/categoriesStore'
 import { useAdminToastStore } from '../stores/toastStore'
+import { useAdminAuthStore } from '../stores/adminAuthStore'
 import { PRODUCT_STATUSES } from '../constants/statuses'
 import { currency } from '../utils/format'
 import PageHeader from '../components/ui/PageHeader'
@@ -24,6 +25,9 @@ const STOCK_LEVELS = [
 
 function ProductForm({ initial, categories, onSave, onCancel }) {
   const { t } = useAdminTranslation()
+  const push = useAdminToastStore((state) => state.push)
+  const fileRef = useRef(null)
+  const [uploading, setUploading] = useState(false)
   const [form, setForm] = useState({
     name: initial?.name ?? '',
     description: initial?.description ?? '',
@@ -72,6 +76,38 @@ function ProductForm({ initial, categories, onSave, onCancel }) {
       const [selected] = gallery.splice(index, 1)
       return { ...prev, gallery: [selected, ...gallery], image: selected }
     })
+  }
+
+  const uploadImage = async (event) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setUploading(true)
+    try {
+      const token = useAdminAuthStore.getState().session?.token
+      const formData = new FormData()
+      formData.append('file', file)
+      const response = await fetch('/api/uploads/product', {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      })
+      if (!response.ok) {
+        const data = await response.json().catch(() => null)
+        throw new Error(data?.message ?? 'upload failed')
+      }
+      const data = await response.json()
+      setForm((prev) => ({
+        ...prev,
+        gallery: [...prev.gallery, data.url],
+        image: prev.gallery[0] || data.url,
+      }))
+      push(t('products.uploadSuccess'))
+    } catch (error) {
+      push(error.message === 'upload failed' ? t('products.uploadError') : error.message, 'error')
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
   }
 
   const handleSubmit = (event) => {
@@ -236,19 +272,40 @@ function ProductForm({ initial, categories, onSave, onCancel }) {
           <label className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-300">
             {t('products.images')} *
           </label>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={galleryInput}
-              onChange={(event) => setGalleryInput(event.target.value)}
-              onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), addGalleryImage())}
-              placeholder="https://…"
-              className="admin-input"
-            />
-            <Button variant="outline" type="button" onClick={addGalleryImage}>
-              <Plus size={15} />
-              {t('common.add')}
-            </Button>
+          <div className="flex flex-col gap-2">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={galleryInput}
+                onChange={(event) => setGalleryInput(event.target.value)}
+                onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), addGalleryImage())}
+                placeholder="https://…"
+                className="admin-input"
+              />
+              <Button variant="outline" type="button" onClick={addGalleryImage}>
+                <Plus size={15} />
+                {t('common.add')}
+              </Button>
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={uploading}
+              >
+                {uploading ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
+                {uploading ? t('products.uploading') : t('products.uploadImage')}
+              </Button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={uploadImage}
+              />
+            </div>
+            <p className="text-[11px] text-zinc-400">
+              JPG · PNG · WebP — max 8 Mo — automatiquement optimisé (WebP)
+            </p>
           </div>
           {form.gallery.length > 0 && (
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">

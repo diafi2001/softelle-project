@@ -30,6 +30,7 @@ const OrdersPage = lazy(() => import('./admin/pages/OrdersPage'))
 const OrderDetailPage = lazy(() => import('./admin/pages/OrderDetailPage'))
 const ProductsPage = lazy(() => import('./admin/pages/ProductsPage'))
 const CategoriesPage = lazy(() => import('./admin/pages/CategoriesPage'))
+const CollectionsPage = lazy(() => import('./admin/pages/CollectionsPage'))
 const CustomersPage = lazy(() => import('./admin/pages/CustomersPage'))
 const CustomerDetailPage = lazy(() =>
   import('./admin/pages/CustomerDetailPage'),
@@ -233,6 +234,16 @@ function App() {
                 <AdminPage>
                   <RequirePermission permission="landing">
                     <LandingPagesPage />
+                  </RequirePermission>
+                </AdminPage>
+              }
+            />
+            <Route
+              path="collections"
+              element={
+                <AdminPage>
+                  <RequirePermission permission="collections">
+                    <CollectionsPage />
                   </RequirePermission>
                 </AdminPage>
               }

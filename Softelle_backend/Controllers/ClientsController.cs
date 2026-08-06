@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Softelle.Api.Data;
 using Softelle.Api.Data.Entities;
@@ -22,6 +23,7 @@ public class ClientsController : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("write")]
     [HttpPost("guest")]
     public async Task<IActionResult> CreateGuest([FromBody] GuestClientRequest request)
     {
@@ -38,7 +40,7 @@ public class ClientsController : ControllerBase
             var existing = await _context.Clients
                 .AsNoTracking()
                 .FirstOrDefaultAsync(c => c.Email == email);
-            if (existing is not null)
+            if (existing is not null && existing.HasAccount != true)
                 return Ok(ToGuestResponse(existing));
         }
 

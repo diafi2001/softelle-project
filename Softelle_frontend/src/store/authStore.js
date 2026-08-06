@@ -1,77 +1,123 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-function hashPassword(password) {
-  let hash = 5381
-  for (let i = 0; i < password.length; i++) {
-    hash = (hash * 33) ^ password.charCodeAt(i)
+async function parseError(response) {
+  try {
+    const data = await response.json()
+    return data?.message ?? null
+  } catch {
+    return null
   }
-  return `h${(hash >>> 0).toString(36)}`
-}
-
-let idCounter = 1
-function generateId() {
-  return `${Date.now().toString(36)}${(idCounter++).toString(36)}`
 }
 
 export const useAuthStore = create(
   persist(
     (set, get) => ({
-      users: [],
-      currentUserId: null,
+      token: null,
+      user: null,
+      initializing: false,
 
-      register: ({ firstName, lastName, email, password, phone = '' }) => {
-        const normalizedEmail = email.trim().toLowerCase()
-        if (get().users.some((user) => user.email === normalizedEmail)) {
-          return { error: 'emailTaken' }
+      initialize: async () => {
+        const { token } = get()
+        if (!token) return
+        if (get().initializing) return
+        set({ initializing: true })
+        try {
+          const response = await fetch('/api/auth/me', {
+            headers: { Authorization: `Bearer ${token}` },
+          })
+          if (!response.ok) {
+            set({ token: null, user: null })
+            return
+          }
+          set({ user: await response.json() })
+        } catch {
+          set({ token: null, user: null })
+        } finally {
+          set({ initializing: false })
         }
-        const user = {
-          id: generateId(),
-          firstName,
-          lastName,
-          email: normalizedEmail,
-          password: hashPassword(password),
-          phone,
-          orders: [],
-          createdAt: new Date().toISOString(),
-        }
-        set({ users: [...get().users, user], currentUserId: user.id })
-        return { error: null }
       },
 
-      login: ({ email, password }) => {
-        const normalizedEmail = email.trim().toLowerCase()
-        const user = get().users.find((u) => u.email === normalizedEmail)
-        if (!user || user.password !== hashPassword(password)) {
-          return { error: 'invalidCredentials' }
+      register: async ({ firstName, lastName, email, password, phone = '' }) => {
+        try {
+          const response = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              firstName,
+              lastName,
+              email,
+              password,
+              phone: phone || undefined,
+            }),
+          })
+          if (response.status === 409) return { error: 'emailTaken' }
+          if (!response.ok) return { error: 'network' }
+          const data = await response.json()
+          set({ token: data.token, user: data.user })
+          return { error: null }
+        } catch {
+          return { error: 'network' }
         }
-        set({ currentUserId: user.id })
-        return { error: null }
       },
 
-      logout: () => set({ currentUserId: null }),
+      login: async ({ email, password }) => {
+        try {
+          const response = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password }),
+          })
+          if (response.status === 401) return { error: 'credentialsInvalid' }
+          if (!response.ok) return { error: 'network' }
+          const data = await response.json()
+          set({ token: data.token, user: data.user })
+          return { error: null }
+        } catch {
+          return { error: 'network' }
+        }
+      },
 
-      updateProfile: ({ firstName, lastName, phone }) =>
-        set((state) => ({
-          users: state.users.map((user) =>
-            user.id === state.currentUserId
-              ? { ...user, firstName, lastName, phone }
-              : user,
-          ),
-        })),
+      logout: () => set({ token: null, user: null }),
 
-      addOrder: (order) =>
-        set((state) => ({
-          users: state.users.map((user) =>
-            user.id === state.currentUserId
-              ? { ...user, orders: [order, ...user.orders] }
-              : user,
-          ),
-        })),
+      refreshUser: async () => {
+        const { token } = get()
+        if (!token) return
+        try {
+          const response = await fetch('/api/auth/me', {
+            headers: { Authorization: `Bearer ${token}` },
+          })
+          if (response.ok) set({ user: await response.json() })
+        } catch {
+          set({ token: null, user: null })
+        }
+      },
+
+      updateProfile: async ({ firstName, lastName, phone }) => {
+        const { token } = get()
+        if (!token) return { error: 'network' }
+        try {
+          const response = await fetch('/api/auth/me', {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ firstName, lastName, phone: phone || undefined }),
+          })
+          if (!response.ok) return { error: 'network' }
+          set({ user: await response.json() })
+          return { error: null }
+        } catch {
+          return { error: 'network' }
+        }
+      },
     }),
-    { name: 'softelle-auth' },
+    {
+      name: 'softelle-auth',
+      partialize: (state) => ({ token: state.token, user: state.user }),
+    },
   ),
 )
 
-export const selectCurrentUser = (state) =>
-  state.users.find((user) => user.id === state.currentUserId) ?? null
+export const selectCurrentUser = (state) => state.user

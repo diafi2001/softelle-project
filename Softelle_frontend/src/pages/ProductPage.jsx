@@ -393,7 +393,7 @@ function ProductPage() {
               {t('product.reviewsTitle')}
             </h2>
           </div>
-          <Reviews productName={product.name} />
+          <Reviews productName={product.name} productId={product.id} />
         </section>
       </div>
 

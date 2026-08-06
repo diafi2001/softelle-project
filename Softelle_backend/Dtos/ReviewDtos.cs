@@ -3,9 +3,11 @@ namespace Softelle.Api.Dtos;
 public class ReviewRequest
 {
     public long ProductId { get; set; }
+    public long? ClientId { get; set; }
     public int Rating { get; set; }
     public string? Title { get; set; }
     public string? Message { get; set; }
+    public string? Location { get; set; }
 }
 
 public class SetReviewStatusRequest
@@ -23,6 +25,7 @@ public class ReviewResponse
     public int Rating { get; set; }
     public string? Title { get; set; }
     public string? Text { get; set; }
+    public string? Location { get; set; }
     public string Status { get; set; } = "";
     public bool Verified { get; set; }
     public DateTime? CreatedAt { get; set; }

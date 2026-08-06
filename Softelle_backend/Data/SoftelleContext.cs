@@ -31,6 +31,7 @@ public class SoftelleContext : DbContext
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<Address> Addresses => Set<Address>();
     public DbSet<Visit> Visits => Set<Visit>();
+    public DbSet<Collection> Collections => Set<Collection>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -41,6 +42,7 @@ public class SoftelleContext : DbContext
         modelBuilder.Entity<Review>().ToTable("reviews");
         modelBuilder.Entity<Brand>().ToTable("brand");
         modelBuilder.Entity<Category>().ToTable("categories");
+        modelBuilder.Entity<Collection>().ToTable("collections");
         modelBuilder.Entity<Order>().ToTable("order");
         modelBuilder.Entity<Address>().ToTable("addresses");
 

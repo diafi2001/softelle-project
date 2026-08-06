@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Softelle.Api.Data;
 using Softelle.Api.Data.Entities;
@@ -23,6 +24,7 @@ public class CouponsController : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("write")]
     [HttpGet("validate/{code}")]
     public async Task<IActionResult> ValidateCode(string code, [FromQuery] decimal? subtotal)
     {

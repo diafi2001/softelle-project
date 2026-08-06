@@ -8,6 +8,7 @@ public class Review
     public int? Rating { get; set; }
     public string? Message { get; set; }
     public string? Title { get; set; }
+    public string? Location { get; set; }
     public string? Status { get; set; } = "pending";
     public bool IsVerified { get; set; }
     public DateTime? CreatedAt { get; set; }

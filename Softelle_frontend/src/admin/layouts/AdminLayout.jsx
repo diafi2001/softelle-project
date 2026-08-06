@@ -9,6 +9,7 @@ import { useAdminTranslation } from '../i18n/useAdminTranslation'
 import { useProductsStore } from '../stores/productsStore'
 import { useOrdersStore } from '../stores/ordersStore'
 import { useCategoriesStore } from '../stores/categoriesStore'
+import { useCollectionsStore } from '../stores/collectionsStore'
 import { useCustomersStore } from '../stores/customersStore'
 import { useReviewsStore } from '../stores/reviewsStore'
 import { useNotificationsStore } from '../stores/notificationsStore'
@@ -58,6 +59,7 @@ function AdminLayout() {
   const fetchProducts = useProductsStore((state) => state.fetchProducts)
   const fetchOrders = useOrdersStore((state) => state.fetchOrders)
   const fetchCategories = useCategoriesStore((state) => state.fetchCategories)
+  const fetchCollections = useCollectionsStore((state) => state.fetchCollections)
   const fetchCustomers = useCustomersStore((state) => state.fetchCustomers)
   const fetchReviews = useReviewsStore((state) => state.fetchReviews)
   const fetchNotifications = useNotificationsStore((state) => state.fetchNotifications)
@@ -68,6 +70,7 @@ function AdminLayout() {
     fetchProducts()
     fetchOrders()
     fetchCategories()
+    fetchCollections()
     fetchCustomers()
     fetchReviews()
     fetchNotifications()
@@ -77,6 +80,7 @@ function AdminLayout() {
     fetchProducts,
     fetchOrders,
     fetchCategories,
+    fetchCollections,
     fetchCustomers,
     fetchReviews,
     fetchNotifications,

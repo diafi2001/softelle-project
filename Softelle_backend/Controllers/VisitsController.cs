@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Softelle.Api.Data;
 using Softelle.Api.Data.Entities;
@@ -18,6 +19,7 @@ public class VisitsController : ControllerBase
         _context = context;
     }
 
+    [EnableRateLimiting("write")]
     [HttpPost("track")]
     [AllowAnonymous]
     public async Task<IActionResult> Track()

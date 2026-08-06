@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Softelle.Api.Data;
 using Softelle.Api.Dtos;
@@ -16,6 +17,7 @@ public class WilayasController : ControllerBase
         _context = context;
     }
 
+    [EnableRateLimiting("read")]
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
@@ -36,6 +38,7 @@ public class WilayasController : ControllerBase
         return Ok(wilayas);
     }
 
+    [EnableRateLimiting("read")]
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
@@ -59,6 +62,7 @@ public class WilayasController : ControllerBase
         return Ok(wilaya);
     }
 
+    [EnableRateLimiting("read")]
     [HttpGet("{id:int}/communes")]
     public async Task<IActionResult> GetCommunes(int id)
     {
@@ -98,6 +102,7 @@ public class CommunesController : ControllerBase
         _context = context;
     }
 
+    [EnableRateLimiting("read")]
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {

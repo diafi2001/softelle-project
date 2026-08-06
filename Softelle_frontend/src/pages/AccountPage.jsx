@@ -66,24 +66,24 @@ function AuthCard({ mode, setMode }) {
     resolver: zodResolver(buildSchema(t, { confirm: true })),
   })
 
-  const onLogin = (data) => {
-    const { error } = login(data)
+  const onLogin = async (data) => {
+    const { error } = await login(data)
     if (error) {
       loginForm.setError('email', {
         type: 'manual',
-        message: t(error),
+        message: t(`auth.${error}`),
       })
       return
     }
     showToast(t('auth.signedIn'))
   }
 
-  const onRegister = (data) => {
-    const { error } = register(data)
+  const onRegister = async (data) => {
+    const { error } = await register(data)
     if (error) {
       registerForm.setError('email', {
         type: 'manual',
-        message: t(error),
+        message: t(`auth.${error}`),
       })
       return
     }
@@ -243,8 +243,12 @@ function ProfileView() {
     { year: 'numeric', month: 'long' },
   ).format(new Date(user.createdAt))
 
-  const onSave = (data) => {
-    updateProfile(data)
+  const onSave = async (data) => {
+    const { error } = await updateProfile(data)
+    if (error) {
+      showToast(t('auth.networkError'))
+      return
+    }
     setEditing(false)
     showToast(t('auth.saved'))
   }
